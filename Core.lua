@@ -269,7 +269,7 @@ local defaults = {
             hideBlizzArenaFrames = true,
             showDampenPercentage = true,
 
-            rangeCheckerSize = 32,
+            rangeCheckerSize = 36,
             rangeCheckerOffsetX = 0,
             rangeCheckerOffsetY = 0,
 
