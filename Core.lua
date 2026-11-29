@@ -269,7 +269,7 @@ local defaults = {
             hideBlizzArenaFrames = true,
             showDampenPercentage = true,
 
-            rangeCheckerSize = 36,
+            rangeCheckerSize = 32,
             rangeCheckerOffsetX = 0,
             rangeCheckerOffsetY = 0,
 
@@ -351,6 +351,7 @@ if addon.internal then -- Set default for internal version
     defaults.profile.misc.personalDRTrackDisorient = false;
     defaults.profile.misc.personalDROffsetY = 100;
     defaults.profile.misc.rangeCheckerEnabled = true;
+    defaults.profile.misc.rangeCheckerSize = 36;
 end
 
 addon.FillArenaImportantAuraVoiceCalloutDefaults = function(profile, overwrite)
