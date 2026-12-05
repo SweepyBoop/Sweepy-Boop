@@ -46,12 +46,42 @@ local function ClearSlot(slot)
     for _, icon in ipairs(slot.icons) do ReleaseIcon(slot, icon) end
 end
 
+local function CreateDRBorder(icon, green)
+    local border = icon:CreateTexture(nil, "OVERLAY", nil, 1);
+    border:SetAtlas("Forge-ColorSwatchSelection");
+    border:SetScale(0.4);
+    border:SetDesaturated(true);
+    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -8, 16 / 3);
+    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 8, -16 / 3);
+    border:SetVertexColor(1, green, 0);
+    return border;
+end
+
 local function CreateDRIcon(parent)
     local icon = CreateFrame("Frame", nil, parent, "SpellDiminishStatusTrayItemTemplate");
     icon:Hide();
+    icon.halfBorder = CreateDRBorder(icon, 1);
+    icon.immuneBorder = CreateDRBorder(icon, 0);
     icon.ImmunityIndicator:Show();
     icon.Cooldown:SetDrawEdge(false);
     return icon;
+end
+
+local function SetDRState(icon, immune)
+    -- Forward the native immunity flag to secret-compatible setters without branching on it.
+    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua#L134-L145
+    icon.halfBorder:SetAlphaFromBoolean(immune, 0, 1);
+    icon.immuneBorder:SetAlphaFromBoolean(immune, 1, 0);
+    icon.ImmunityIndicator:SetAlphaFromBoolean(immune, 1, 0);
+end
+
+local function SetDRCooldown(icon, startTime)
+    icon.Cooldown:SetCooldown(startTime, addon.DR_WINDOW_DURATION);
+    local countdown = icon.Cooldown:GetCountdownFontString();
+    local font, _, flags = countdown:GetFont();
+    if font then
+        countdown:SetFont(font, math.floor(icon:GetWidth() * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
+    end
 end
 
 local function AcquireIcon(slot)
@@ -84,9 +114,7 @@ local function StyleIcon(icon, config)
     icon.Cooldown:SetCountdownMillisecondsThreshold(config.decimalThreshold);
 end
 
-local function StartTimer(slot, source)
-    if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
-
+local function GetSourceKey(source)
     local category;
     local categoryInfo = source.categoryInfo;
     if not addon.IsSecretValue(categoryInfo) and type(categoryInfo) == "table" then
@@ -99,6 +127,13 @@ local function StartTimer(slot, source)
         key = not addon.IsSecretValue(texture) and texture and ("texture:" .. texture) or source;
     end
 
+    return key, category, texture;
+end
+
+local function StartTimer(slot, source)
+    if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
+
+    local key, category, texture = GetSourceKey(source);
     local icon = slot.active[key];
     local isNew = not icon;
     if isNew then
@@ -109,12 +144,10 @@ local function StartTimer(slot, source)
     icon.category = category;
     icon.stockTexture = texture;
     StyleIcon(icon, GetConfig());
-    -- Pass the native immunity flag to a secret-compatible UI setter without branching on it.
-    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua#L134-L145
-    icon.ImmunityIndicator:SetAlphaFromBoolean(source.ImmunityIndicator:IsShown(), 1, 0);
+    SetDRState(icon, source.ImmunityIndicator:IsShown());
     if isNew then LayoutIcons(slot) end
     icon:Show();
-    icon.Cooldown:SetCooldown(GetTime(), addon.DR_WINDOW_DURATION);
+    SetDRCooldown(icon, GetTime());
 end
 
 local function HookTrayItems(slot)
@@ -125,6 +158,11 @@ local function HookTrayItems(slot)
             -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_FrameXMLUtil/Cooldown.lua#L2-L13
             hooksecurefunc(source.Cooldown, "SetCooldown", function()
                 StartTimer(slot, source);
+            end);
+            hooksecurefunc(source.ImmunityIndicator, "SetShown", function(_, immune)
+                if not slot.enabled or source.isEditModePreview then return end
+                local icon = slot.active[GetSourceKey(source)];
+                if icon then SetDRState(icon, immune) end
             end);
         end
     end
@@ -169,7 +207,7 @@ local function GetPreviewTexture(categoryName)
 end
 
 local function StartPreviewCooldown(icon)
-    icon.Cooldown:SetCooldown(GetTime() - addon.DR_WINDOW_DURATION + icon.previewRemaining, addon.DR_WINDOW_DURATION);
+    SetDRCooldown(icon, GetTime() - addon.DR_WINDOW_DURATION + icon.previewRemaining);
 end
 
 local function StopPreview(widget)
@@ -197,7 +235,7 @@ local function RefreshPreview(widget)
             icon = CreateDRIcon(sample.holder);
             icon.key = index;
             icon.previewRemaining = index == 1 and 4.5 or 8;
-            icon.ImmunityIndicator:SetAlpha(0);
+            SetDRState(icon, index == 2);
             icon.Cooldown:SetScript("OnCooldownDone", function()
                 if icon.previewActive and widget.frame:IsVisible() then StartPreviewCooldown(icon) end
             end);
