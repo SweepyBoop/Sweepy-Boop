@@ -124,6 +124,14 @@ local defaults = {
             buffWhiteList = {},
         },
         arenaFrames = {
+            drFixed = {
+                enabled = false,
+                offsetX = 0,
+                offsetY = 0,
+                decimalThreshold = 3,
+                iconMode = "blizzard",
+                spellIDs = {},
+            },
             arenaCooldownTrackerEnabled = true,
             arenaCooldownSecondaryBar = false,
 
@@ -340,6 +348,7 @@ if addon.internal then -- Set default for internal version
     defaults.profile.arenaFrames.arenaCooldownOffsetXSecondary = 35;
     defaults.profile.arenaFrames.arenaCooldownOffsetYSecondary = -25;
     defaults.profile.arenaFrames.arenaOffensiveIconsEnabled = true;
+    defaults.profile.arenaFrames.drFixed.enabled = true;
     defaults.profile.arenaFrames.arenaStandaloneOffensiveIconsEnabled = false;
     defaults.profile.arenaFrames.showUnusedIcons = true;
     defaults.profile.arenaFrames.unusedIconAlpha = 1;
@@ -548,6 +557,7 @@ function SweepyBoop:OnInitialize()
     self:SetupRaidFrameTeammateTrinkets();
     self:SetupArenaOffensiveIcons();
     self:SetupArenaImportantAuraVoiceAnnouncements();
+    self:SetupArenaDRFixed();
 
     self:SetupRaidFrameAggroHighlight();
     self:SetupHealerInCrowdControl();
@@ -589,6 +599,7 @@ function SweepyBoop:RefreshConfig()
         self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();
         self:RefreshArenaImportantAuraVoiceAnnouncements();
+        self:RefreshArenaDRFixed();
         self:RefreshRaidFrameAggroHighlight();
         self:HideTestHealerInCrowdControl();
         self:SetupHealerInCrowdControl();

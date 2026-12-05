@@ -416,6 +416,7 @@ addon.GetMainlineArenaFrameOptions = function(order)
                     },
                 },
             },
+            drFixed = addon.GetArenaDRFixedOptions(),
             voiceAnnouncements = {
                 order = 2,
                 type = "group",

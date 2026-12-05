@@ -1,7 +1,7 @@
 local _, addon = ...;
 
 local baseIconSize = addon.DEFAULT_ICON_SIZE or 32;
-local drWindowDuration = 20;
+local drWindowDuration = addon.DR_WINDOW_DURATION;
 local iconPadding = 3;
 local cleanStunGlowColor = { 1, 0.82, 0, 1 };
 local testCooldownBaseDuration = 5;
@@ -142,12 +142,8 @@ local function GetSetPointOptions(config)
     };
 end
 
-local function SetBorderColor(icon, stacks)
-    if stacks <= 1 then
-        icon.border:SetVertexColor(1, 1, 0); -- 50% DR
-    else
-        icon.border:SetVertexColor(1, 0, 0); -- immune DR
-    end
+local function ShowDRBorder(icon, stacks)
+    addon.ShowDRBorder(icon.border, stacks > 1);
 end
 
 local function StyleCooldown(cooldown)
@@ -181,7 +177,7 @@ local function UpdateCooldownFontSize(cooldown, iconSize)
     if region then
         local font, _, flags = region:GetFont();
         if font then
-            region:SetFont(font, math.floor(iconSize * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
+            region:SetFont(font, math.floor(iconSize * addon.DR_COUNTDOWN_FONT_SCALE), flags);
         end
     end
 end
@@ -233,8 +229,7 @@ local function ShowControlledIcon(category, tier)
     ResetIcon(icon);
     iconGroup:Show();
     icon.texture:SetTexture(info.icon);
-    SetBorderColor(icon, tier);
-    icon.border:Show();
+    ShowDRBorder(icon, tier);
     addon.IconGroup_Insert(iconGroup, icon, info.priority);
 end
 
@@ -249,8 +244,7 @@ local function ShowDRIcon(category, tier, windowStart)
     icon.cleanOnly = false;
     addon.HideProcGlow(icon);
     icon.texture:SetTexture(info.icon);
-    SetBorderColor(icon, tier);
-    icon.border:Show();
+    ShowDRBorder(icon, tier);
     if isInTest then
         icon.cooldown:SetScript("OnCooldownDone", nil);
     else
@@ -295,16 +289,9 @@ local function CreateDRIcon(category)
     icon.texture:SetAllPoints(icon);
     icon.texture:SetTexture(categoryConfig[category].icon);
 
-    icon.border = icon:CreateTexture(nil, "OVERLAY");
-    icon.border:SetAtlas("Forge-ColorSwatchSelection");
-    icon.border:SetScale(0.4);
-    icon.border:SetDesaturated(true);
-    icon.border:SetPoint("TOPLEFT", icon, "TOPLEFT", -8, 16 / 3);
-    icon.border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 8, -16 / 3);
-    icon.border:Hide();
-
     icon.cooldown = CreateFrame("Cooldown", nil, icon, "CooldownFrameTemplate");
     icon.cooldown:SetAllPoints(icon);
+    icon.border = addon.CreateDRBorder(icon, icon.cooldown);
     StyleCooldown(icon.cooldown);
     UpdateCooldownFontSize(icon.cooldown, baseIconSize);
     icon.cooldown:Hide();
