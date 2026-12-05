@@ -74,6 +74,7 @@ ArenaFrames\OffensiveIconPreviewWidget.lua
 ArenaFrames\HealerIndicator.lua
 ArenaFrames\RangeIndicators.lua
 ArenaFrames\ArenaImportantAuraVoiceAnnouncements.lua
+ArenaFrames\DRFixed.lua
 ArenaFrames\Options.lua
 
 RaidFrames\BuffHelper.lua

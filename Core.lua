@@ -124,6 +124,14 @@ local defaults = {
             buffWhiteList = {},
         },
         arenaFrames = {
+            drFixed = {
+                enabled = false,
+                offsetX = 0,
+                offsetY = 0,
+                decimalThreshold = 3,
+                iconMode = "blizzard",
+                spellIDs = {},
+            },
             arenaCooldownTrackerEnabled = true,
             arenaCooldownSecondaryBar = false,
 
@@ -548,6 +556,7 @@ function SweepyBoop:OnInitialize()
     self:SetupRaidFrameTeammateTrinkets();
     self:SetupArenaOffensiveIcons();
     self:SetupArenaImportantAuraVoiceAnnouncements();
+    self:SetupArenaDRFixed();
 
     self:SetupRaidFrameAggroHighlight();
     self:SetupHealerInCrowdControl();
@@ -589,6 +598,7 @@ function SweepyBoop:RefreshConfig()
         self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();
         self:RefreshArenaImportantAuraVoiceAnnouncements();
+        self:RefreshArenaDRFixed();
         self:RefreshRaidFrameAggroHighlight();
         self:HideTestHealerInCrowdControl();
         self:SetupHealerInCrowdControl();
