@@ -177,7 +177,7 @@ local function AnchorDR(holder, castBar, config)
     holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
 end
 
-local previewHeight = 154;
+local previewHeight = 136;
 local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
     Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
 
