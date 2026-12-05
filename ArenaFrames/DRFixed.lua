@@ -4,6 +4,9 @@ local enemyDRCVar = "spellDiminishPVPEnemiesEnabled";
 local slots = {};
 local eventFrame;
 local generationHooked;
+local previewWidgets = setmetatable({}, { __mode = "k" });
+local previewCategory;
+local previewType = "ArenaDRFixedPreview-SweepyBoop";
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
@@ -43,15 +46,20 @@ local function ClearSlot(slot)
     for _, icon in ipairs(slot.icons) do ReleaseIcon(slot, icon) end
 end
 
+local function CreateDRIcon(parent)
+    local icon = CreateFrame("Frame", nil, parent, "SpellDiminishStatusTrayItemTemplate");
+    icon:Hide();
+    icon.ImmunityIndicator:Show();
+    icon.Cooldown:SetHideCountdownNumbers(false);
+    return icon;
+end
+
 local function AcquireIcon(slot)
     for _, icon in ipairs(slot.icons) do
         if not icon.key then return icon end
     end
 
-    local icon = CreateFrame("Frame", nil, slot.holder, "SpellDiminishStatusTrayItemTemplate");
-    icon:Hide();
-    icon.ImmunityIndicator:Show();
-    icon.Cooldown:SetHideCountdownNumbers(false);
+    local icon = CreateDRIcon(slot.holder);
     icon.Cooldown:SetScript("OnCooldownDone", function()
         ReleaseIcon(slot, icon);
         LayoutIcons(slot);
@@ -142,7 +150,127 @@ local function DisableSlot(slot)
     ClearSlot(slot);
 end
 
+local previewHeight = 154;
+local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
+    Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
+
+local function GetPreviewTexture(categoryName)
+    local info = C_SpellDiminish.GetSpellDiminishCategoryInfo(Enum.SpellDiminishCategory[categoryName]);
+    if not addon.IsSecretValue(info) and type(info) == "table" then
+        local texture = info.icon;
+        if not addon.IsSecretValue(texture) and texture then return texture end
+    end
+    return C_Spell.GetSpellTexture(previewSpells[categoryName]);
+end
+
+local function StartPreviewCooldown(icon)
+    icon.Cooldown:SetCooldown(GetTime() - addon.DR_WINDOW_DURATION + icon.previewRemaining, addon.DR_WINDOW_DURATION);
+end
+
+local function StopPreview(widget)
+    for _, icon in ipairs(widget.sample.icons) do
+        icon.previewActive = false;
+        icon:Hide();
+        icon.Cooldown:Clear();
+    end
+end
+
+local function RefreshPreview(widget)
+    if not widget.frame:IsVisible() or not SweepyBoop.db or not SpellDiminishStatusTrayItemMixin then return end
+
+    local config = GetConfig();
+    local sample = widget.sample;
+    local firstCategory = previewCategory or "Stun";
+    local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
+    local maxX = math.max(0, sample.canvas:GetWidth() / 2 - 78);
+    local x = math.max(-maxX, math.min(config.offsetX, maxX));
+    local y = math.max(-60, math.min(config.offsetY, 24));
+    sample.holder:ClearAllPoints();
+    sample.holder:SetPoint("BOTTOMRIGHT", sample.unit, "TOPRIGHT", x, 2 + y);
+    sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
+    widget.disabledText:SetShown(not config.enabled);
+
+    for index, categoryName in ipairs(categories) do
+        local icon = sample.icons[index];
+        if not icon then
+            icon = CreateDRIcon(sample.holder);
+            icon.key = index;
+            icon.previewRemaining = index == 1 and 4.5 or 8;
+            icon.ImmunityIndicator:SetAlpha(index == 2 and 1 or 0);
+            icon.Cooldown:SetScript("OnCooldownDone", function()
+                if icon.previewActive and widget.frame:IsVisible() then StartPreviewCooldown(icon) end
+            end);
+            sample.icons[index] = icon;
+        end
+        icon.category = Enum.SpellDiminishCategory[categoryName];
+        icon.stockTexture = GetPreviewTexture(categoryName);
+        StyleIcon(icon, config);
+        icon:Show();
+        if not icon.previewActive then
+            icon.previewActive = true;
+            StartPreviewCooldown(icon);
+        end
+    end
+    LayoutIcons(sample);
+end
+
+local function CreatePreviewWidget()
+    local frame = CreateFrame("Frame", nil, UIParent);
+    frame:Hide();
+    local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
+    label:SetPoint("TOPLEFT", 0, -4);
+    local disabledText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall");
+    disabledText:SetPoint("LEFT", label, "RIGHT", 8, 0);
+    disabledText:SetText(addon.L["Disabled"]);
+
+    local canvas = CreateFrame("Frame", nil, frame);
+    canvas:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -24);
+    canvas:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 4);
+    canvas:SetClipsChildren(true);
+    local background = canvas:CreateTexture(nil, "BACKGROUND");
+    background:SetAllPoints();
+    background:SetColorTexture(0.08, 0.08, 0.1, 0.85);
+
+    local unit = CreateFrame("Frame", nil, canvas);
+    unit:SetSize(118, 25);
+    unit:SetPoint("CENTER", canvas, "CENTER", 0, -12);
+    local bar = unit:CreateTexture(nil, "ARTWORK");
+    bar:SetAllPoints();
+    bar:SetColorTexture(0.56, 0.18, 0.18, 1);
+    local power = unit:CreateTexture(nil, "OVERLAY");
+    power:SetPoint("BOTTOMLEFT");
+    power:SetPoint("BOTTOMRIGHT");
+    power:SetHeight(4);
+    power:SetColorTexture(0.2, 0.45, 0.9, 1);
+
+    local holder = CreateFrame("Frame", nil, canvas);
+    holder:SetSize(1, 1);
+    local widget = { type = previewType, frame = frame, disabledText = disabledText,
+        sample = { canvas = canvas, unit = unit, holder = holder, icons = {} } };
+    function widget:OnAcquire()
+        self:SetFullWidth(true);
+        self:SetHeight(previewHeight);
+        previewWidgets[self] = true;
+        RefreshPreview(self);
+    end
+    function widget:OnRelease()
+        previewWidgets[self] = nil;
+        StopPreview(self);
+    end
+    function widget:SetText(text) label:SetText(text) end
+    function widget:SetFontObject(font) label:SetFontObject(font) end
+    function widget:SetDisabled() end
+    function widget:OnWidthSet() RefreshPreview(self) end
+    frame:SetScript("OnShow", function() RefreshPreview(widget) end);
+    frame:SetScript("OnHide", function() StopPreview(widget) end);
+    return LibStub("AceGUI-3.0"):RegisterAsWidget(widget);
+end
+
+LibStub("AceGUI-3.0"):RegisterWidgetType(previewType, CreatePreviewWidget, 1);
+
 function SweepyBoop:RefreshArenaDRFixed()
+    for widget in pairs(previewWidgets) do RefreshPreview(widget) end
+
     local arena = CompactArenaFrame;
     if not arena or not arena.memberUnitFrames then return end
 
@@ -242,6 +370,7 @@ function addon.GetArenaDRFixedOptions()
     end
     local L = addon.L;
     local args = {
+        preview = { type = "description", order = 0, name = L["Preview"], width = "full", dialogControl = previewType },
         enabled = {
             type = "toggle", order = 1, name = L["Enabled"], width = "full",
             desc = L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."],
@@ -278,6 +407,7 @@ function addon.GetArenaDRFixedOptions()
                 end,
                 set = function(_, text)
                     GetConfig().spellIDs[key] = tonumber(text);
+                    previewCategory = category[1];
                     Refresh();
                 end,
             };
