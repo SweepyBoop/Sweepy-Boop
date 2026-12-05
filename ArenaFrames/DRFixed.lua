@@ -46,33 +46,17 @@ local function ClearSlot(slot)
     for _, icon in ipairs(slot.icons) do ReleaseIcon(slot, icon) end
 end
 
-local function CreateDRBorder(icon, green)
-    local border = icon:CreateTexture(nil, "OVERLAY", nil, 1);
-    border:SetAtlas("Forge-ColorSwatchSelection");
-    border:SetScale(0.4);
-    border:SetDesaturated(true);
-    border:SetPoint("TOPLEFT", icon, "TOPLEFT", -8, 16 / 3);
-    border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 8, -16 / 3);
-    border:SetVertexColor(1, green, 0);
-    return border;
-end
-
 local function CreateDRIcon(parent)
     local icon = CreateFrame("Frame", nil, parent, "SpellDiminishStatusTrayItemTemplate");
     icon:Hide();
-    icon.halfBorder = CreateDRBorder(icon, 1);
-    icon.immuneBorder = CreateDRBorder(icon, 0);
-    icon.ImmunityIndicator:Show();
+    icon.border = addon.CreateDRBorder(icon, icon.Cooldown);
+    icon.ImmunityIndicator:Hide();
     icon.Cooldown:SetDrawEdge(false);
     return icon;
 end
 
 local function SetDRState(icon, immune)
-    -- Forward the native immunity flag to secret-compatible setters without branching on it.
-    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua#L134-L145
-    icon.halfBorder:SetAlphaFromBoolean(immune, 0, 1);
-    icon.immuneBorder:SetAlphaFromBoolean(immune, 1, 0);
-    icon.ImmunityIndicator:SetAlphaFromBoolean(immune, 1, 0);
+    addon.ShowDRBorder(icon.border, immune);
 end
 
 local function SetDRCooldown(icon, startTime)

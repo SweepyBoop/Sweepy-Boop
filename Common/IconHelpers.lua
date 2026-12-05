@@ -1,5 +1,41 @@
 local _, addon = ...;
 
+local function CreateDRRim(parent, red, green, blue)
+    local rim = CreateFrame("Frame", nil, parent);
+    rim:SetAllPoints(parent);
+
+    local style = addon.ARENA_STANDALONE_OFFENSIVE_BORDER_STYLE;
+    local function AddTexture(layer, path, alpha)
+        local texture = rim:CreateTexture(nil, layer);
+        texture:SetTexture(path, "CLAMP", "CLAMP");
+        texture:SetTexCoord(0.055, 0.945, 0.055, 0.945);
+        texture:SetPoint("TOPLEFT", rim, "TOPLEFT", -2, 2);
+        texture:SetPoint("BOTTOMRIGHT", rim, "BOTTOMRIGHT", 2, -2);
+        texture:SetVertexColor(red, green, blue, alpha);
+    end
+    AddTexture("ARTWORK", style.HIGHLIGHT_GLOW_TEXTURE, 0.3);
+    AddTexture("OVERLAY", style.HIGHLIGHT_BORDER_TEXTURE, 1);
+    return rim;
+end
+
+function addon.CreateDRBorder(icon, cooldown)
+    local border = CreateFrame("Frame", nil, icon);
+    border:SetAllPoints(icon);
+    border:SetFrameLevel(cooldown:GetFrameLevel() + 1);
+    border.half = CreateDRRim(border, 1, 0.86, 0.12);
+    border.immune = CreateDRRim(border, 1, 0.16, 0.16);
+    border:Hide();
+    return border;
+end
+
+function addon.ShowDRBorder(border, immune)
+    -- Forward the native immunity flag to secret-compatible setters without branching on it.
+    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua#L134-L145
+    border.half:SetAlphaFromBoolean(immune, 0, 1);
+    border.immune:SetAlphaFromBoolean(immune, 1, 0);
+    border:Show();
+end
+
 local function TintOverlayGlowTexture(texture, color)
     if texture and color then
         texture:SetVertexColor(color[1], color[2], color[3], color[4]);
