@@ -83,9 +83,8 @@ local function CreateHighlightTexture(frame, texturePath, layer, alpha)
     return texture;
 end
 
-local function BuildSample(parent)
+function addon.CreateArenaPreviewUnitFrame(parent)
     local previewFrame = CreateFrame("Frame", nil, parent);
-    previewFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -28);
     previewFrame:SetSize(previewFrameWidth, previewFrameHeight);
 
     local background = previewFrame:CreateTexture(nil, "BACKGROUND");
@@ -110,6 +109,12 @@ local function BuildSample(parent)
     CreateBorderEdge("BOTTOMLEFT", "BOTTOMLEFT", previewFrameWidth, 1);
     CreateBorderEdge("TOPLEFT", "TOPLEFT", 1, previewFrameHeight);
     CreateBorderEdge("TOPRIGHT", "TOPRIGHT", 1, previewFrameHeight);
+    return previewFrame;
+end
+
+local function BuildSample(parent)
+    local previewFrame = addon.CreateArenaPreviewUnitFrame(parent);
+    previewFrame:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -28);
 
     local icon = CreateFrame("Frame", nil, previewFrame);
     local shadow = icon:CreateTexture(nil, "OVERLAY", nil, 2);

@@ -50,7 +50,7 @@ local function CreateDRIcon(parent)
     local icon = CreateFrame("Frame", nil, parent, "SpellDiminishStatusTrayItemTemplate");
     icon:Hide();
     icon.ImmunityIndicator:Show();
-    icon.Cooldown:SetHideCountdownNumbers(false);
+    icon.Cooldown:SetDrawEdge(false);
     return icon;
 end
 
@@ -150,6 +150,11 @@ local function DisableSlot(slot)
     ClearSlot(slot);
 end
 
+local function AnchorDR(holder, castBar, config)
+    holder:ClearAllPoints();
+    holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+end
+
 local previewHeight = 154;
 local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
     Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
@@ -182,11 +187,7 @@ local function RefreshPreview(widget)
     local sample = widget.sample;
     local firstCategory = previewCategory or "Stun";
     local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
-    local maxX = math.max(0, sample.canvas:GetWidth() / 2 - 78);
-    local x = math.max(-maxX, math.min(config.offsetX, maxX));
-    local y = math.max(-60, math.min(config.offsetY, 24));
-    sample.holder:ClearAllPoints();
-    sample.holder:SetPoint("BOTTOMRIGHT", sample.unit, "TOPRIGHT", x, 2 + y);
+    AnchorDR(sample.holder, sample.castBar, config);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
 
@@ -196,7 +197,7 @@ local function RefreshPreview(widget)
             icon = CreateDRIcon(sample.holder);
             icon.key = index;
             icon.previewRemaining = index == 1 and 4.5 or 8;
-            icon.ImmunityIndicator:SetAlpha(index == 2 and 1 or 0);
+            icon.ImmunityIndicator:SetAlpha(0);
             icon.Cooldown:SetScript("OnCooldownDone", function()
                 if icon.previewActive and widget.frame:IsVisible() then StartPreviewCooldown(icon) end
             end);
@@ -231,22 +232,17 @@ local function CreatePreviewWidget()
     background:SetAllPoints();
     background:SetColorTexture(0.08, 0.08, 0.1, 0.85);
 
-    local unit = CreateFrame("Frame", nil, canvas);
-    unit:SetSize(118, 25);
-    unit:SetPoint("CENTER", canvas, "CENTER", 0, -12);
-    local bar = unit:CreateTexture(nil, "ARTWORK");
-    bar:SetAllPoints();
-    bar:SetColorTexture(0.56, 0.18, 0.18, 1);
-    local power = unit:CreateTexture(nil, "OVERLAY");
-    power:SetPoint("BOTTOMLEFT");
-    power:SetPoint("BOTTOMRIGHT");
-    power:SetHeight(4);
-    power:SetColorTexture(0.2, 0.45, 0.9, 1);
+    local unit = addon.CreateArenaPreviewUnitFrame(canvas);
+    unit:SetPoint("CENTER", canvas, "CENTER", 62, 0);
+    local castBar = CreateFrame("Frame", nil, canvas);
+    castBar:SetSize(1, 1);
+    -- Stock places the cast bar 5 px left of the 34 px CC icon, which is 3 px left of the unit frame.
+    castBar:SetPoint("TOPRIGHT", unit, "LEFT", -42, -5);
 
     local holder = CreateFrame("Frame", nil, canvas);
     holder:SetSize(1, 1);
     local widget = { type = previewType, frame = frame, disabledText = disabledText,
-        sample = { canvas = canvas, unit = unit, holder = holder, icons = {} } };
+        sample = { canvas = canvas, castBar = castBar, holder = holder, icons = {} } };
     function widget:OnAcquire()
         self:SetFullWidth(true);
         self:SetHeight(previewHeight);
@@ -296,8 +292,7 @@ function SweepyBoop:RefreshArenaDRFixed()
             -- Alpha hides the stock visuals without triggering the tray's OnHide cleanup.
             -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L58-L62
             tray:SetAlpha(0);
-            slot.holder:ClearAllPoints();
-            slot.holder:SetPoint("BOTTOMRIGHT", member.CastingBarFrame, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+            AnchorDR(slot.holder, member.CastingBarFrame, config);
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
             end
