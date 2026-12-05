@@ -240,40 +240,41 @@ function addon.GetArenaDRFixedOptions()
     local function MakeRange(order, name, min, max, step)
         return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled };
     end
+    local L = addon.L;
     local args = {
         enabled = {
-            type = "toggle", order = 1, name = "Enable DR Fixed", width = "full",
-            desc = "Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled.",
+            type = "toggle", order = 1, name = L["Enabled"], width = "full",
+            desc = L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."],
         },
-        offsetX = MakeRange(2, "X offset", -250, 250, 1),
-        offsetY = MakeRange(3, "Y offset", -150, 150, 1),
-        decimalThreshold = MakeRange(4, "Show decimals below (seconds)", 0, 20, 0.5),
+        offsetX = MakeRange(2, L["X offset"], -250, 250, 1),
+        offsetY = MakeRange(3, L["Y offset"], -150, 150, 1),
+        decimalThreshold = MakeRange(4, L["Decimal Threshold"], 0, 20, 0.5),
         iconMode = {
-            type = "select", order = 5, name = "Icon source", disabled = IsDisabled,
-            values = { blizzard = "Blizzard category icon", static = "Custom spell icons" },
+            type = "select", order = 5, name = L["Icon source"], disabled = IsDisabled,
+            values = { blizzard = L["Blizzard category icon"], static = L["Custom spell icons"] },
         },
     };
-    args.decimalThreshold.desc = "Set to 0 for whole seconds only.";
-    args.iconMode.desc = "Blizzard's arena DR updates provide a category, not the last spell that triggered it.";
+    args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
+    args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 
     local categories = {
-        { "Root", "Root" }, { "Taunt", "Taunt" }, { "Stun", "Stun" }, { "AoEKnockback", "AoE knockback" },
-        { "Incapacitate", "Incapacitate" }, { "Disorient", "Disorient" }, { "Silence", "Silence" }, { "Disarm", "Disarm" },
+        { "Root", L["Root"] }, { "Taunt", L["Taunt"] }, { "Stun", L["Stun"] }, { "AoEKnockback", L["AoE knockback"] },
+        { "Incapacitate", L["Incapacitate"] }, { "Disorient", L["Disorient"] }, { "Silence", L["Silence"] }, { "Disarm", L["Disarm"] },
     };
     for order, category in ipairs(categories) do
         local value = Enum.SpellDiminishCategory and Enum.SpellDiminishCategory[category[1]];
         if value ~= nil then
             local key = tostring(value);
             args["spell" .. key] = {
-                type = "input", order = 10 + order, name = category[2] .. " spell ID",
-                desc = "Leave blank to use Blizzard's category icon.", disabled = IsDisabled,
+                type = "input", order = 10 + order, name = L["%s spell ID"]:format(category[2]),
+                desc = L["Leave blank to use Blizzard's category icon."], disabled = IsDisabled,
                 hidden = function() return GetConfig().iconMode ~= "static" end,
                 get = function() return tostring(GetConfig().spellIDs[key] or "") end,
                 validate = function(_, text)
                     if text:match("^%s*$") then return true end
                     local spellID = tonumber(text:match("^%s*(%d+)%s*$"));
                     return (spellID and spellID > 0 and spellID <= 4294967295 and C_Spell.GetSpellTexture(spellID) ~= nil)
-                        or "Enter a valid spell ID, or leave blank to use Blizzard's icon.";
+                        or L["Enter a valid spell ID, or leave blank to use Blizzard's icon."];
                 end,
                 set = function(_, text)
                     GetConfig().spellIDs[key] = tonumber(text);
@@ -284,7 +285,7 @@ function addon.GetArenaDRFixedOptions()
     end
 
     return {
-        type = "group", order = 3, name = "DR Fixed", args = args,
+        type = "group", order = 3, name = L["DR Fixed"], args = args,
         get = function(info) return GetConfig()[info[#info]] end,
         set = SetOption,
     };
