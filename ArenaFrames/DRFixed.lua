@@ -64,7 +64,7 @@ local function SetDRCooldown(icon, startTime)
     local countdown = icon.Cooldown:GetCountdownFontString();
     local font, _, flags = countdown:GetFont();
     if font then
-        countdown:SetFont(font, math.floor(icon:GetWidth() * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
+        countdown:SetFont(font, math.floor(icon:GetWidth() * addon.DR_COUNTDOWN_FONT_SCALE), flags);
     end
 end
 

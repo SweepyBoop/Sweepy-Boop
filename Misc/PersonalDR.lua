@@ -177,7 +177,7 @@ local function UpdateCooldownFontSize(cooldown, iconSize)
     if region then
         local font, _, flags = region:GetFont();
         if font then
-            region:SetFont(font, math.floor(iconSize * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
+            region:SetFont(font, math.floor(iconSize * addon.DR_COUNTDOWN_FONT_SCALE), flags);
         end
     end
 end
