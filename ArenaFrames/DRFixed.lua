@@ -1,141 +1,181 @@
 local _, addon = ...;
 
+local enemyDRCVar = "spellDiminishPVPEnemiesEnabled";
 local slots = {};
-local itemStyles = setmetatable({}, { __mode = "k" });
 local eventFrame;
 local generationHooked;
-local refreshPending;
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
 end
 
-local function StyleItem(item, config)
-    local style = itemStyles[item];
-    if not config then
-        if style then
-            if style.icon then style.icon:Hide() end
-            if style.decimalThreshold ~= nil then
-                item.Cooldown:SetCountdownMillisecondsThreshold(style.decimalThreshold);
-                style.decimalThreshold = nil;
+local function InArenaRound()
+    return C_PvP.IsMatchConsideredArena() and C_PvP.GetActiveMatchState() == Enum.PvPMatchState.Engaged;
+end
+
+local function LayoutIcons(slot)
+    local nextIcon;
+    for index = #slot.icons, 1, -1 do
+        local icon = slot.icons[index];
+        if icon.key then
+            icon:ClearAllPoints();
+            if nextIcon then
+                icon:SetPoint("RIGHT", nextIcon, "LEFT", -2, 0);
+            else
+                icon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -2, 2);
             end
-        end
-        return;
-    end
-
-    if not style then
-        style = {};
-        itemStyles[item] = style;
-    end
-    if style.decimalThreshold == nil then
-        style.decimalThreshold = item.Cooldown:GetCountdownMillisecondsThreshold();
-    end
-    item.Cooldown:SetCountdownMillisecondsThreshold(config.decimalThreshold);
-
-    local texture;
-    if config.iconMode == "static" then
-        local categoryInfo = item.categoryInfo;
-        if not addon.IsSecretValue(categoryInfo) and type(categoryInfo) == "table" then
-            local category = categoryInfo.category;
-            if not addon.IsSecretValue(category) and type(category) == "number" then
-                local spellID = config.spellIDs[tostring(category)];
-                if spellID then texture = C_Spell.GetSpellTexture(spellID) end
-            end
-        end
-    end
-
-    if texture and not style.icon then
-        style.icon = item:CreateTexture(nil, "OVERLAY", nil, 1);
-        style.icon:SetAllPoints(item.Icon);
-    end
-    if style.icon then
-        style.icon:SetTexture(texture);
-        style.icon:SetShown(texture ~= nil);
-    end
-end
-
-local function StyleTray(slot, config)
-    for _, item in ipairs({ slot.tray:GetChildren() }) do
-        if item.Icon and item.Cooldown and item.GetCategory and item.Cooldown.SetCountdownMillisecondsThreshold then
-            StyleItem(item, config);
+            nextIcon = icon;
         end
     end
 end
 
-local function UpdateVisibility(slot)
-    if not slot.enabled then return end
-
-    local inMatch = C_PvP.IsMatchConsideredArena() and C_PvP.GetActiveMatchState() == Enum.PvPMatchState.Engaged;
-    local inPreview = EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() and slot.member:IsShown();
-    slot.holder:SetShown(inMatch or not not inPreview);
+local function ReleaseIcon(slot, icon)
+    if not icon.key then return end
+    slot.active[icon.key] = nil;
+    icon.key = nil;
+    icon.category = nil;
+    icon.stockTexture = nil;
+    icon:Hide();
+    icon.Cooldown:Clear();
 end
 
-local function CreateSlot(arena, member, tray)
-    local slot = { member = member, tray = tray, holder = CreateFrame("Frame", nil, arena) };
-    slot.holder:Hide();
-    hooksecurefunc(tray, "RefreshTrayLayout", function()
-        if slot.enabled and tray:GetParent() == slot.holder then StyleTray(slot, slot.config) end
+local function ClearSlot(slot)
+    for _, icon in ipairs(slot.icons) do ReleaseIcon(slot, icon) end
+end
+
+local function AcquireIcon(slot)
+    for _, icon in ipairs(slot.icons) do
+        if not icon.key then return icon end
+    end
+
+    local icon = CreateFrame("Frame", nil, slot.holder, "SpellDiminishStatusTrayItemTemplate");
+    icon:Hide();
+    icon.ImmunityIndicator:Show();
+    icon.Cooldown:SetHideCountdownNumbers(false);
+    icon.Cooldown:SetScript("OnCooldownDone", function()
+        ReleaseIcon(slot, icon);
+        LayoutIcons(slot);
     end);
-    member:HookScript("OnShow", function() UpdateVisibility(slot) end);
-    member:HookScript("OnHide", function() UpdateVisibility(slot) end);
+    table.insert(slot.icons, icon);
+    return icon;
+end
+
+local function StyleIcon(icon, config)
+    local customTexture;
+    if config.iconMode == "static" and icon.category ~= nil then
+        local spellID = config.spellIDs[tostring(icon.category)];
+        if spellID then customTexture = C_Spell.GetSpellTexture(spellID) end
+    end
+    if customTexture then
+        icon.Icon:SetTexture(customTexture);
+    else
+        icon.Icon:SetTexture(icon.stockTexture);
+    end
+    -- SetCountdownMillisecondsThreshold takes seconds despite its name.
+    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/FrameAPICooldownDocumentation.lua#L379-L387
+    icon.Cooldown:SetCountdownMillisecondsThreshold(config.decimalThreshold);
+end
+
+local function StartTimer(slot, source)
+    if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
+
+    local category;
+    local categoryInfo = source.categoryInfo;
+    if not addon.IsSecretValue(categoryInfo) and type(categoryInfo) == "table" then
+        local value = categoryInfo.category;
+        if not addon.IsSecretValue(value) and type(value) == "number" then category = value end
+    end
+    local texture = source.Icon:GetTexture();
+    local key = category;
+    if key == nil then
+        key = not addon.IsSecretValue(texture) and texture and ("texture:" .. texture) or source;
+    end
+
+    local icon = slot.active[key];
+    local isNew = not icon;
+    if isNew then
+        icon = AcquireIcon(slot);
+        icon.key = key;
+        slot.active[key] = icon;
+    end
+    icon.category = category;
+    icon.stockTexture = texture;
+    StyleIcon(icon, GetConfig());
+    -- Pass the native immunity flag to a secret-compatible UI setter without branching on it.
+    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua#L134-L145
+    icon.ImmunityIndicator:SetAlphaFromBoolean(source.ImmunityIndicator:IsShown(), 1, 0);
+    if isNew then LayoutIcons(slot) end
+    icon:Show();
+    icon.Cooldown:SetCooldown(GetTime(), addon.DR_WINDOW_DURATION);
+end
+
+local function HookTrayItems(slot)
+    for _, source in ipairs({ slot.tray:GetChildren() }) do
+        if source.Icon and source.Cooldown and source.ImmunityIndicator and not slot.hooked[source] then
+            slot.hooked[source] = true;
+            -- Blizzard calls SetCooldown for a running countdown and Clear otherwise. Use only the start signal.
+            -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_FrameXMLUtil/Cooldown.lua#L2-L13
+            hooksecurefunc(source.Cooldown, "SetCooldown", function()
+                StartTimer(slot, source);
+            end);
+        end
+    end
+end
+
+local function CreateSlot(arena, tray)
+    local holder = CreateFrame("Frame", nil, arena);
+    holder:SetSize(1, 1);
+    local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
+    -- Blizzard creates and shows the pooled item before UpdateState starts its first cooldown.
+    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L127-L142
+    hooksecurefunc(tray, "CreateTrayItemForCategory", function()
+        if slot.enabled then HookTrayItems(slot) end
+    end);
     return slot;
 end
 
-local function ApplyConfig(arena, member, index, config)
-    local tray = member.SpellDiminishStatusTray;
-    if not tray or not member.CastingBarFrame then return end
-
-    local slot = slots[index];
-    local parent = tray:GetParent();
-    if parent ~= member and (not slot or parent ~= slot.holder) then return end
-
-    if not config.enabled then
-        if not slot or not slot.enabled then return end
-        slot.enabled = false;
-        slot.config = nil;
-        StyleTray(slot);
-        tray:SetParent(member);
-        local anchor = slot.originalAnchor;
-        tray:ClearAllPoints();
-        tray:SetPoint(unpack(anchor));
-        slot.holder:Hide();
-        return;
-    end
-
-    if not slot then
-        slot = CreateSlot(arena, member, tray);
-        slots[index] = slot;
-    end
-    if not slot.enabled then
-        slot.originalAnchor = { tray:GetPoint(1) };
-    end
-
-    slot.config = config;
-    slot.enabled = true;
-    UpdateVisibility(slot);
-    if parent ~= slot.holder then
-        tray:SetParent(slot.holder);
-        tray:UpdateShownState();
-    end
-    local point, relativeTo, relativePoint, x, y = unpack(slot.originalAnchor);
-    tray:ClearAllPoints();
-    tray:SetPoint(point, relativeTo, relativePoint, x + config.offsetX, y + config.offsetY);
-    StyleTray(slot, config);
+local function DisableSlot(slot)
+    if not slot.enabled then return end
+    slot.enabled = false;
+    slot.tray:SetAlpha(slot.originalAlpha);
+    slot.originalAlpha = nil;
+    ClearSlot(slot);
 end
 
 function SweepyBoop:RefreshArenaDRFixed()
-    if InCombatLockdown() then
-        refreshPending = true;
-        return;
-    end
-    refreshPending = false;
-
     local arena = CompactArenaFrame;
     if not arena or not arena.memberUnitFrames then return end
 
     local config = GetConfig();
     for index, member in ipairs(arena.memberUnitFrames) do
-        ApplyConfig(arena, member, index, config);
+        local tray = member.SpellDiminishStatusTray;
+        local slot = slots[index];
+        if slot and slot.tray ~= tray then
+            DisableSlot(slot);
+            slots[index] = nil;
+            slot = nil;
+        end
+        if config.enabled and tray and tray.CreateTrayItemForCategory and member.CastingBarFrame then
+            if not slot then
+                slot = CreateSlot(arena, tray);
+                slots[index] = slot;
+            end
+            if not slot.enabled then
+                slot.originalAlpha = tray:GetAlpha();
+                slot.enabled = true;
+                HookTrayItems(slot);
+            end
+            -- Alpha hides the stock visuals without triggering the tray's OnHide cleanup.
+            -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L58-L62
+            tray:SetAlpha(0);
+            slot.holder:ClearAllPoints();
+            slot.holder:SetPoint("BOTTOMRIGHT", member.CastingBarFrame, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+            for _, icon in ipairs(slot.icons) do
+                if icon.key then StyleIcon(icon, config) end
+            end
+        elseif slot then
+            DisableSlot(slot);
+        end
     end
 end
 
@@ -151,11 +191,15 @@ local function HookArenaGeneration()
     end
 end
 
+local function ClearAllSlots()
+    for _, slot in pairs(slots) do ClearSlot(slot) end
+end
+
 function SweepyBoop:SetupArenaDRFixed()
     if eventFrame then return end
 
     eventFrame = CreateFrame("Frame");
-    for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+    for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD",
         "PVP_MATCH_STATE_CHANGED", "PVP_MATCH_COMPLETE", "ARENA_OPPONENT_UPDATE" }) do
         eventFrame:RegisterEvent(event);
     end
@@ -163,35 +207,24 @@ function SweepyBoop:SetupArenaDRFixed()
         if event == "ADDON_LOADED" then
             HookArenaGeneration();
             Refresh();
-        elseif event == "PLAYER_REGEN_ENABLED" then
-            if refreshPending then Refresh() end
         elseif event == "PLAYER_ENTERING_WORLD" then
-            for _, slot in pairs(slots) do
-                if slot.enabled then slot.holder:Hide() end
-            end
+            ClearAllSlots();
             Refresh();
         elseif event == "ARENA_OPPONENT_UPDATE" then
             if reason ~= "cleared" then return end
             for index, slot in pairs(slots) do
-                if slot.enabled and unit == "arena" .. index then
-                    slot.holder:Hide();
-                    UpdateVisibility(slot);
+                if unit == "arena" .. index then
+                    ClearSlot(slot);
                     break;
                 end
             end
-        elseif event == "PVP_MATCH_COMPLETE" then
-            for _, slot in pairs(slots) do
-                if slot.enabled then slot.holder:Hide() end
-            end
-        else
-            for _, slot in pairs(slots) do UpdateVisibility(slot) end
+        elseif event == "PVP_MATCH_COMPLETE" or not InArenaRound() then
+            ClearAllSlots();
         end
     end);
-    for _, event in ipairs({ "EditMode.Enter", "EditMode.Exit" }) do
-        EventRegistry:RegisterCallback(event, function()
-            for _, slot in pairs(slots) do UpdateVisibility(slot) end
-        end, eventFrame);
-    end
+    CVarCallbackRegistry:RegisterCallback(enemyDRCVar, function()
+        if not C_CVar.GetCVarBool(enemyDRCVar) then ClearAllSlots() end
+    end, eventFrame);
     HookArenaGeneration();
     Refresh();
 end
@@ -210,7 +243,7 @@ function addon.GetArenaDRFixedOptions()
     local args = {
         enabled = {
             type = "toggle", order = 1, name = "Enable DR Fixed", width = "full",
-            desc = "Keeps Blizzard arena DR timers visible through stealth. Blizzard's enemy diminishing returns setting still controls whether icons are shown. Changes made in combat apply after combat.",
+            desc = "Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled.",
         },
         offsetX = MakeRange(2, "X offset", -250, 250, 1),
         offsetY = MakeRange(3, "Y offset", -150, 150, 1),
