@@ -47,14 +47,18 @@ local function EnsureSpecIcon(nameplate)
     nameplate.SpecIconFrame = iconFrame;
 
     if addon.PROJECT_MAINLINE then
-        iconFrame.healerIcon = iconFrame:CreateTexture(nil, "ARTWORK");
-        iconFrame.healerIcon:SetSize(healerOverlaySize, healerOverlaySize);
-        iconFrame.healerIcon:SetPoint("CENTER", iconFrame);
+        -- UnitFrameUtil sets role icons to 12x12; scale the parent to keep the overlay size.
+        local healerOverlay = CreateFrame("Frame", nil, iconFrame);
+        healerOverlay:SetSize(12, 12);
+        healerOverlay:SetPoint("CENTER", iconFrame);
+        healerOverlay:SetScale(healerOverlaySize / 12);
+        iconFrame.healerIcon = healerOverlay:CreateTexture(nil, "ARTWORK");
+        iconFrame.healerIcon:SetPoint("CENTER", healerOverlay);
         iconFrame.healerIcon:SetAlpha(0);
 
-        iconFrame.healerMask = iconFrame:CreateMaskTexture();
+        iconFrame.healerMask = healerOverlay:CreateMaskTexture();
         iconFrame.healerMask:SetTexture("Interface/Masks/CircleMaskScalable");
-        iconFrame.healerMask:SetAllPoints(iconFrame.healerIcon);
+        iconFrame.healerMask:SetAllPoints(healerOverlay);
         iconFrame.healerIcon:AddMaskTexture(iconFrame.healerMask);
 
         iconFrame.icon:SetAlpha(0);
@@ -101,21 +105,19 @@ local function UpdateMainlineSpecIcon(nameplate, iconFrame, config)
     end
 
     local arenaNumber = addon.GetArenaNumber(unitId);
-    local getDisplayInfo = UnitFrameUtil and UnitFrameUtil.GetArenaOpponentSpecDisplayInfo;
-    if ( not arenaNumber ) or ( not getDisplayInfo ) then
+    local updateDisplay = UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay;
+    if ( not arenaNumber ) or ( not updateDisplay ) then
         iconFrame:Hide();
         return;
     end
 
-    -- UnitFrameUtil documents these fields as possibly secret; pass them directly to texture setters.
-    local info = getDisplayInfo(arenaNumber, addon.ARENA_SPEC_ROLE_TEXTURES_NAMEPLATE);
-    iconFrame.icon:SetTexture(info.specIcon);
-    iconFrame.healerIcon:SetTexture(info.roleIconTexture);
-
+    iconFrame.healerIcon:SetAlpha(config.arenaSpecIconHealer and 1 or 0);
+    -- The secure delegate applies role texture strings that addon SetTexture calls cannot accept.
+    local hasSpec = updateDisplay({ specPortrait = iconFrame.icon, roleIcon = iconFrame.healerIcon },
+        arenaNumber, addon.ARENA_SPEC_ROLE_TEXTURES_NAMEPLATE);
     local specAlpha = config.arenaSpecIconOthers and 1 or 0;
-    iconFrame.icon:SetAlphaFromBoolean(info.hasSpec, specAlpha, 0);
-    iconFrame.border:SetAlphaFromBoolean(info.hasSpec, specAlpha, 0);
-    iconFrame.healerIcon:SetAlphaFromBoolean(info.showRoleIcon, config.arenaSpecIconHealer and 1 or 0, 0);
+    iconFrame.icon:SetAlphaFromBoolean(hasSpec, specAlpha, 0);
+    iconFrame.border:SetAlphaFromBoolean(hasSpec, specAlpha, 0);
 
     iconFrame:Show();
 end
