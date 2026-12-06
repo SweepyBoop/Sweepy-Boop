@@ -7,6 +7,7 @@ local generationHooked;
 local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewCategory;
 local previewType = "ArenaDRFixedPreview-SweepyBoop";
+local drIconBaseSize = 26; -- SpellDiminishStatusTrayItemTemplate
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
@@ -17,18 +18,31 @@ local function InArenaRound()
 end
 
 local function LayoutIcons(slot)
-    local nextIcon;
+    local iconScale = GetConfig().iconScale;
+    local scale = iconScale;
+    if slot.tray then scale = scale * slot.tray:GetEffectiveScale() / slot.holder:GetEffectiveScale() end
+    local inset = 2 / iconScale;
+    local nextIcon, rightmostIcon;
     for index = #slot.icons, 1, -1 do
         local icon = slot.icons[index];
         if icon.key then
+            if icon:GetScale() ~= scale then icon:SetScale(scale) end
             icon:ClearAllPoints();
             if nextIcon then
-                icon:SetPoint("RIGHT", nextIcon, "LEFT", -2, 0);
+                icon:SetPoint("RIGHT", nextIcon, "LEFT", -inset, 0);
             else
-                icon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -2, 2);
+                rightmostIcon = icon;
             end
             nextIcon = icon;
         end
+    end
+    if rightmostIcon then
+        -- Keep the scaled rim clear of the aura and cast-bar borders at the stock anchor.
+        local rim = 2 * iconScale;
+        local stockRightInset = nextIcon == rightmostIcon and 2 or 0;
+        local rightInset = math.max(stockRightInset, rim - 4) / iconScale;
+        local bottomInset = math.max(2, rim) / iconScale;
+        rightmostIcon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -rightInset, bottomInset);
     end
 end
 
@@ -64,13 +78,17 @@ local function SetDRCooldown(icon, startTime)
     local countdown = icon.Cooldown:GetCountdownFontString();
     local font, _, flags = countdown:GetFont();
     if font then
-        countdown:SetFont(font, math.floor(icon:GetWidth() * addon.DR_COUNTDOWN_FONT_SCALE), flags);
+        countdown:SetFont(font, math.floor(drIconBaseSize * addon.DR_COUNTDOWN_FONT_SCALE), flags);
     end
 end
 
 local function AcquireIcon(slot)
-    for _, icon in ipairs(slot.icons) do
-        if not icon.key then return icon end
+    for index, icon in ipairs(slot.icons) do
+        if not icon.key then
+            table.remove(slot.icons, index);
+            table.insert(slot.icons, icon);
+            return icon;
+        end
     end
 
     local icon = CreateDRIcon(slot.holder);
@@ -172,12 +190,17 @@ local function DisableSlot(slot)
     ClearSlot(slot);
 end
 
-local function AnchorDR(holder, castBar, config)
+local function AnchorDR(slot, castBar, config)
+    local holder = slot.holder;
     holder:ClearAllPoints();
-    holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+    if slot.tray then
+        holder:SetPoint("BOTTOMRIGHT", slot.tray, "BOTTOMRIGHT", config.offsetX, config.offsetY);
+    else
+        holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+    end
 end
 
-local previewHeight = 136;
+local previewHeight = 176;
 local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
     Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
 
@@ -209,7 +232,7 @@ local function RefreshPreview(widget)
     local sample = widget.sample;
     local firstCategory = previewCategory or "Stun";
     local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
-    AnchorDR(sample.holder, sample.castBar, config);
+    AnchorDR(sample, sample.castBar, config);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
 
@@ -314,10 +337,11 @@ function SweepyBoop:RefreshArenaDRFixed()
             -- Alpha hides the stock visuals without triggering the tray's OnHide cleanup.
             -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L58-L62
             tray:SetAlpha(0);
-            AnchorDR(slot.holder, member.CastingBarFrame, config);
+            AnchorDR(slot, nil, config);
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
             end
+            LayoutIcons(slot);
         elseif slot then
             DisableSlot(slot);
         end
@@ -382,8 +406,9 @@ function addon.GetArenaDRFixedOptions()
     local function IsDisabled()
         return not GetConfig().enabled;
     end
-    local function MakeRange(order, name, min, max, step)
-        return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled };
+    local function MakeRange(order, name, min, max, step, relWidth)
+        return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled,
+            width = relWidth and "relative", relWidth = relWidth };
     end
     local L = addon.L;
     local args = {
@@ -392,14 +417,16 @@ function addon.GetArenaDRFixedOptions()
             type = "toggle", order = 1, name = L["Enabled"], width = "full",
             desc = L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."],
         },
-        offsetX = MakeRange(2, L["X offset"], -250, 250, 1),
-        offsetY = MakeRange(3, L["Y offset"], -150, 150, 1),
-        decimalThreshold = MakeRange(4, L["Decimal Threshold"], 0, 20, 0.5),
+        offsetX = MakeRange(2, L["X offset"], -250, 250, 1, 0.33),
+        offsetY = MakeRange(3, L["Y offset"], -150, 150, 1, 0.33),
+        iconScale = MakeRange(4, L["Icon size"], 0.5, 2.5, 0.01, 0.33),
+        decimalThreshold = MakeRange(5, L["Decimal Threshold"], 0, 20, 0.5),
         iconMode = {
-            type = "select", order = 5, name = L["Icon source"], disabled = IsDisabled,
+            type = "select", order = 6, name = L["Icon source"], disabled = IsDisabled,
             values = { blizzard = L["Blizzard category icon"], static = L["Custom spell icons"] },
         },
     };
+    args.iconScale.isPercent = true;
     args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
     args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 

@@ -128,6 +128,7 @@ local defaults = {
                 enabled = false,
                 offsetX = 0,
                 offsetY = 0,
+                iconScale = 1,
                 decimalThreshold = 3,
                 iconMode = "blizzard",
                 spellIDs = {},
@@ -349,6 +350,7 @@ if addon.internal then -- Set default for internal version
     defaults.profile.arenaFrames.arenaCooldownOffsetYSecondary = -25;
     defaults.profile.arenaFrames.arenaOffensiveIconsEnabled = true;
     defaults.profile.arenaFrames.drFixed.enabled = true;
+    defaults.profile.arenaFrames.drFixed.iconScale = 1.25;
     defaults.profile.arenaFrames.arenaStandaloneOffensiveIconsEnabled = false;
     defaults.profile.arenaFrames.showUnusedIcons = true;
     defaults.profile.arenaFrames.unusedIconAlpha = 1;
