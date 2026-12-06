@@ -185,6 +185,10 @@ end
 local function DisableSlot(slot)
     if not slot.enabled then return end
     slot.enabled = false;
+    if slot.stockParent and slot.tray:GetParent() == slot.holder:GetParent() then
+        slot.tray:SetParent(slot.stockParent);
+    end
+    slot.stockParent = nil;
     slot.tray:SetAlpha(slot.originalAlpha);
     slot.originalAlpha = nil;
     ClearSlot(slot);
@@ -314,6 +318,10 @@ function SweepyBoop:RefreshArenaDRFixed()
 
     local arena = CompactArenaFrame;
     if not arena or not arena.memberUnitFrames then return end
+    if InCombatLockdown() then
+        if eventFrame then eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED") end
+        return;
+    end
 
     local config = GetConfig();
     for index, member in ipairs(arena.memberUnitFrames) do
@@ -334,9 +342,14 @@ function SweepyBoop:RefreshArenaDRFixed()
                 slot.enabled = true;
                 HookTrayItems(slot);
             end
-            -- Alpha hides the stock visuals without triggering the tray's OnHide cleanup.
-            -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L58-L62
+            -- The member hides when its opponent becomes unseen. Tray OnHide unregisters DR updates and clears its pool.
+            -- Keep the tray under the arena root instead, and hide only its visuals with alpha.
+            -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L47-L62
             tray:SetAlpha(0);
+            if tray:GetParent() == member then
+                slot.stockParent = member;
+                tray:SetParent(arena);
+            end
             AnchorDR(slot, nil, config);
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
@@ -375,6 +388,9 @@ function SweepyBoop:SetupArenaDRFixed()
     eventFrame:SetScript("OnEvent", function(_, event, unit, reason)
         if event == "ADDON_LOADED" then
             HookArenaGeneration();
+            Refresh();
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            eventFrame:UnregisterEvent(event);
             Refresh();
         elseif event == "PLAYER_ENTERING_WORLD" then
             ClearAllSlots();
