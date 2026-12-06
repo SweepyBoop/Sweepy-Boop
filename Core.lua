@@ -128,6 +128,7 @@ local defaults = {
                 enabled = false,
                 offsetX = 0,
                 offsetY = 0,
+                iconScale = 1,
                 decimalThreshold = 3,
                 iconMode = "blizzard",
                 spellIDs = {},

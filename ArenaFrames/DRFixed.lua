@@ -17,15 +17,19 @@ local function InArenaRound()
 end
 
 local function LayoutIcons(slot)
+    local scale = GetConfig().iconScale;
+    if slot.tray then scale = scale * slot.tray:GetEffectiveScale() / slot.holder:GetEffectiveScale() end
+    local inset = 2 / scale;
     local nextIcon;
     for index = #slot.icons, 1, -1 do
         local icon = slot.icons[index];
         if icon.key then
+            if icon:GetScale() ~= scale then icon:SetScale(scale) end
             icon:ClearAllPoints();
             if nextIcon then
-                icon:SetPoint("RIGHT", nextIcon, "LEFT", -2, 0);
+                icon:SetPoint("RIGHT", nextIcon, "LEFT", -inset, 0);
             else
-                icon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -2, 2);
+                icon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -inset, inset);
             end
             nextIcon = icon;
         end
@@ -177,7 +181,7 @@ local function AnchorDR(holder, castBar, config)
     holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
 end
 
-local previewHeight = 136;
+local previewHeight = 176;
 local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
     Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
 
@@ -318,6 +322,7 @@ function SweepyBoop:RefreshArenaDRFixed()
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
             end
+            LayoutIcons(slot);
         elseif slot then
             DisableSlot(slot);
         end
@@ -382,8 +387,9 @@ function addon.GetArenaDRFixedOptions()
     local function IsDisabled()
         return not GetConfig().enabled;
     end
-    local function MakeRange(order, name, min, max, step)
-        return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled };
+    local function MakeRange(order, name, min, max, step, relWidth)
+        return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled,
+            width = relWidth and "relative", relWidth = relWidth };
     end
     local L = addon.L;
     local args = {
@@ -392,14 +398,16 @@ function addon.GetArenaDRFixedOptions()
             type = "toggle", order = 1, name = L["Enabled"], width = "full",
             desc = L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."],
         },
-        offsetX = MakeRange(2, L["X offset"], -250, 250, 1),
-        offsetY = MakeRange(3, L["Y offset"], -150, 150, 1),
-        decimalThreshold = MakeRange(4, L["Decimal Threshold"], 0, 20, 0.5),
+        offsetX = MakeRange(2, L["X offset"], -250, 250, 1, 0.33),
+        offsetY = MakeRange(3, L["Y offset"], -150, 150, 1, 0.33),
+        iconScale = MakeRange(4, L["Icon size"], 0.5, 2.5, 0.01, 0.33),
+        decimalThreshold = MakeRange(5, L["Decimal Threshold"], 0, 20, 0.5),
         iconMode = {
-            type = "select", order = 5, name = L["Icon source"], disabled = IsDisabled,
+            type = "select", order = 6, name = L["Icon source"], disabled = IsDisabled,
             values = { blizzard = L["Blizzard category icon"], static = L["Custom spell icons"] },
         },
     };
+    args.iconScale.isPercent = true;
     args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
     args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 
