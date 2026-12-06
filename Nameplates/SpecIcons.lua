@@ -47,11 +47,8 @@ local function EnsureSpecIcon(nameplate)
     nameplate.SpecIconFrame = iconFrame;
 
     if addon.PROJECT_MAINLINE then
-        -- Configure protected descendants before forwarding secret display values.
         iconFrame.healerIcon = iconFrame:CreateTexture(nil, "ARTWORK");
-        -- Blizzard's secure updater normalizes role icons to 12x12.
-        iconFrame.healerIcon:SetSize(12, 12);
-        iconFrame.healerIcon:SetScale(healerOverlaySize / 12);
+        iconFrame.healerIcon:SetSize(healerOverlaySize, healerOverlaySize);
         iconFrame.healerIcon:SetPoint("CENTER", iconFrame);
         iconFrame.healerIcon:SetAlpha(0);
 
@@ -104,23 +101,21 @@ local function UpdateMainlineSpecIcon(nameplate, iconFrame, config)
     end
 
     local arenaNumber = addon.GetArenaNumber(unitId);
-    local updateDisplay = UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay;
-    if ( not arenaNumber ) or ( not updateDisplay ) then
-        iconFrame.icon:SetAlpha(0);
-        iconFrame.healerIcon:SetAlpha(0);
-        iconFrame.border:SetAlpha(0);
+    local getDisplayInfo = UnitFrameUtil and UnitFrameUtil.GetArenaOpponentSpecDisplayInfo;
+    if ( not arenaNumber ) or ( not getDisplayInfo ) then
         iconFrame:Hide();
         return;
     end
 
-    iconFrame.icon:SetAlpha(config.arenaSpecIconOthers and 1 or 0);
-    iconFrame.border:SetAlpha(config.arenaSpecIconOthers and 1 or 0);
-    iconFrame.healerIcon:SetAlpha(config.arenaSpecIconHealer and 1 or 0);
+    -- UnitFrameUtil documents these fields as possibly secret; pass them directly to texture setters.
+    local info = getDisplayInfo(arenaNumber, addon.ARENA_SPEC_ROLE_TEXTURES_NAMEPLATE);
+    iconFrame.icon:SetTexture(info.specIcon);
+    iconFrame.healerIcon:SetTexture(info.roleIconTexture);
 
-    updateDisplay({
-        specPortrait = iconFrame.icon,
-        roleIcon = iconFrame.healerIcon,
-    }, arenaNumber, addon.ARENA_SPEC_ROLE_TEXTURES_NAMEPLATE);
+    local specAlpha = config.arenaSpecIconOthers and 1 or 0;
+    iconFrame.icon:SetAlphaFromBoolean(info.hasSpec, specAlpha, 0);
+    iconFrame.border:SetAlphaFromBoolean(info.hasSpec, specAlpha, 0);
+    iconFrame.healerIcon:SetAlphaFromBoolean(info.showRoleIcon, config.arenaSpecIconHealer and 1 or 0, 0);
 
     iconFrame:Show();
 end

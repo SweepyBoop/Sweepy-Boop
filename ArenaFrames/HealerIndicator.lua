@@ -73,8 +73,7 @@ local function EnsureHealerIndicator(arenaIndex)
     indicator:SetFrameLevel(9999);
     indicator:SetMouseClickEnabled(false);
     indicator.icon = indicator:CreateTexture(nil, "OVERLAY");
-    indicator.icon:SetSize(12, 12);
-    indicator.icon:SetPoint("CENTER", indicator);
+    indicator.icon:SetAllPoints(indicator);
     indicator.icon:SetAlpha(0);
     indicator:Hide();
     healerIndicators[arenaIndex] = indicator;
@@ -87,7 +86,7 @@ local function HideHealerIndicators()
     end
 end
 
-local function UpdateHealerIndicatorForSlot(arenaIndex, updateDisplay)
+local function UpdateHealerIndicatorForSlot(arenaIndex, getDisplayInfo)
     local frame = GetArenaFrame(arenaIndex);
     local anchorFrame = GetAnchorFrame(frame, arenaIndex);
     local size = GetIndicatorSize(anchorFrame);
@@ -101,8 +100,8 @@ local function UpdateHealerIndicatorForSlot(arenaIndex, updateDisplay)
 
     local indicator = EnsureHealerIndicator(arenaIndex);
     indicator:ClearAllPoints();
-    indicator:SetSize(12, 12);
-    indicator:SetScale(GetIndicatorScale(frame) * size / 12);
+    indicator:SetSize(size, size);
+    indicator:SetScale(GetIndicatorScale(frame));
     indicator:SetPoint("CENTER", anchorFrame, "RIGHT");
 
     if addon.TEST_MODE then
@@ -116,8 +115,9 @@ local function UpdateHealerIndicatorForSlot(arenaIndex, updateDisplay)
         return;
     end
 
-    indicator.icon:SetAlpha(1);
-    updateDisplay({ roleIcon = indicator.icon }, arenaIndex, addon.ARENA_SPEC_ROLE_TEXTURES_FRAME);
+    local info = getDisplayInfo(arenaIndex, addon.ARENA_SPEC_ROLE_TEXTURES_FRAME);
+    indicator.icon:SetTexture(info.roleIconTexture);
+    indicator.icon:SetAlphaFromBoolean(info.showRoleIcon, 1, 0);
     indicator:Show();
 end
 
@@ -128,14 +128,14 @@ local function UpdateHealerIndicators()
         return;
     end
 
-    local updateDisplay = UnitFrameUtil and UnitFrameUtil.UpdateArenaOpponentSpecDisplay;
-    if ( not addon.TEST_MODE ) and ( not updateDisplay ) then
+    local getDisplayInfo = UnitFrameUtil and UnitFrameUtil.GetArenaOpponentSpecDisplayInfo;
+    if ( not addon.TEST_MODE ) and ( not getDisplayInfo ) then
         HideHealerIndicators();
         return;
     end
 
     for arenaIndex = 1, addon.MAX_ARENA_SIZE do
-        UpdateHealerIndicatorForSlot(arenaIndex, updateDisplay);
+        UpdateHealerIndicatorForSlot(arenaIndex, getDisplayInfo);
     end
 end
 
