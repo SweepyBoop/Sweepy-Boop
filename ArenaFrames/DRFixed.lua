@@ -7,6 +7,7 @@ local generationHooked;
 local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewCategory;
 local previewType = "ArenaDRFixedPreview-SweepyBoop";
+local drIconBaseSize = 26; -- SpellDiminishStatusTrayItemTemplate
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
@@ -77,7 +78,7 @@ local function SetDRCooldown(icon, startTime)
     local countdown = icon.Cooldown:GetCountdownFontString();
     local font, _, flags = countdown:GetFont();
     if font then
-        countdown:SetFont(font, math.floor(icon:GetWidth() * addon.DR_COUNTDOWN_FONT_SCALE), flags);
+        countdown:SetFont(font, math.floor(drIconBaseSize * addon.DR_COUNTDOWN_FONT_SCALE), flags);
     end
 end
 
