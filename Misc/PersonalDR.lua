@@ -1,4 +1,5 @@
 local _, addon = ...;
+if not addon.PERSONAL_DR_ENABLED then return end
 
 local baseIconSize = addon.DEFAULT_ICON_SIZE or 32;
 local drWindowDuration = addon.DR_WINDOW_DURATION;

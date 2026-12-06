@@ -568,7 +568,9 @@ function SweepyBoop:OnInitialize()
     self:SetupDampenDisplay();
     self:SetupQueueReminder();
     self:SetupPrecognitionTracker();
-    self:SetupPersonalDR();
+    if addon.PERSONAL_DR_ENABLED then
+        self:SetupPersonalDR();
+    end
     self:SetupHealerIndicator();
     self:SetupRangeChecker();
 
@@ -610,7 +612,9 @@ function SweepyBoop:RefreshConfig()
         self:SetupAlwaysShowDruidComboPoints();
         self:SetupDampenDisplay();
         self:SetupPrecognitionTracker();
-        self:SetupPersonalDR();
+        if addon.PERSONAL_DR_ENABLED then
+            self:SetupPersonalDR();
+        end
         self:SetupRangeChecker();
     end
 
