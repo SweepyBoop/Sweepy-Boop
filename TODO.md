@@ -24,3 +24,4 @@ Retail 12.1 secret-value follow-ups:
 - [ ] Restore arena specialization labels in standalone offensive-icon displays without reading the secret specialization ID
 - [ ] Rework important-minion owner class/spec gates so Shaman, Warlock, and Affliction-specific nameplate rules do not depend on a readable arena specialization ID
 - [ ] Restore a protected-data-safe class fallback for class-colored arena target indicators when `UnitClass("arenaN")` is unavailable
+- [ ] For "DR fixed" it seems rogue vanishing still makes our DR icons disappear
