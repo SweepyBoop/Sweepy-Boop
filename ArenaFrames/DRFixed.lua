@@ -17,13 +17,10 @@ local function InArenaRound()
     return C_PvP.IsMatchConsideredArena() and C_PvP.GetActiveMatchState() == Enum.PvPMatchState.Engaged;
 end
 
-local function GetAnchorScale(slot)
-    return slot.castBar and slot.castBar:GetEffectiveScale() / slot.holder:GetEffectiveScale() or 1;
-end
-
 local function LayoutIcons(slot)
     local iconScale = GetConfig().iconScale;
-    local scale = iconScale * GetAnchorScale(slot);
+    local scale = iconScale;
+    if slot.tray then scale = scale * slot.tray:GetEffectiveScale() / slot.holder:GetEffectiveScale() end
     local inset = 2 / iconScale;
     local nextIcon, rightmostIcon;
     for index = #slot.icons, 1, -1 do
@@ -173,11 +170,10 @@ local function HookTrayItems(slot)
     end
 end
 
-local function CreateSlot(member, tray)
-    local holder = CreateFrame("Frame", nil, UIParent);
+local function CreateSlot(arena, tray)
+    local holder = CreateFrame("Frame", nil, arena);
     holder:SetSize(1, 1);
-    holder:Hide();
-    local slot = { member = member, tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
+    local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
     -- Blizzard creates and shows the pooled item before UpdateState starts its first cooldown.
     -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L127-L142
     hooksecurefunc(tray, "CreateTrayItemForCategory", function()
@@ -189,19 +185,23 @@ end
 local function DisableSlot(slot)
     if not slot.enabled then return end
     slot.enabled = false;
-    if slot.tray:GetParent() == slot.holder then slot.tray:SetParent(slot.member) end
+    if slot.stockParent and slot.tray:GetParent() == slot.holder:GetParent() then
+        slot.tray:SetParent(slot.stockParent);
+    end
+    slot.stockParent = nil;
     slot.tray:SetAlpha(slot.originalAlpha);
     slot.originalAlpha = nil;
-    slot.holder:Hide();
     ClearSlot(slot);
 end
 
-local function AnchorDR(slot, config)
+local function AnchorDR(slot, castBar, config)
     local holder = slot.holder;
     holder:ClearAllPoints();
-    -- CompactArenaFrame anchors the tray above the cast bar. Copy the anchor, not the tray's layout or visibility.
-    -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_UnitFrame/Mainline/CompactArenaFrame.lua#L100-L115
-    holder:SetPoint("BOTTOMRIGHT", slot.castBar, "TOPRIGHT", config.offsetX, 2 * GetAnchorScale(slot) + config.offsetY);
+    if slot.tray then
+        holder:SetPoint("BOTTOMRIGHT", slot.tray, "BOTTOMRIGHT", config.offsetX, config.offsetY);
+    else
+        holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+    end
 end
 
 local previewHeight = 176;
@@ -236,7 +236,7 @@ local function RefreshPreview(widget)
     local sample = widget.sample;
     local firstCategory = previewCategory or "Stun";
     local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
-    AnchorDR(sample, config);
+    AnchorDR(sample, sample.castBar, config);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
 
@@ -324,18 +324,17 @@ function SweepyBoop:RefreshArenaDRFixed()
     end
 
     local config = GetConfig();
-    local inRound = InArenaRound();
     for index, member in ipairs(arena.memberUnitFrames) do
         local tray = member.SpellDiminishStatusTray;
         local slot = slots[index];
-        if slot and (slot.tray ~= tray or slot.member ~= member) then
+        if slot and slot.tray ~= tray then
             DisableSlot(slot);
             slots[index] = nil;
             slot = nil;
         end
         if config.enabled and tray and tray.CreateTrayItemForCategory and member.CastingBarFrame then
             if not slot then
-                slot = CreateSlot(member, tray);
+                slot = CreateSlot(arena, tray);
                 slots[index] = slot;
             end
             if not slot.enabled then
@@ -343,14 +342,15 @@ function SweepyBoop:RefreshArenaDRFixed()
                 slot.enabled = true;
                 HookTrayItems(slot);
             end
-            slot.castBar = member.CastingBarFrame;
-            AnchorDR(slot, config);
-            slot.holder:SetShown(inRound);
-            -- The compact member hides when its unit is unseen. Tray OnHide unregisters DR updates and clears its pool;
-            -- keep the tray under our round-lived holder, and use alpha to suppress only its visuals.
+            -- The member hides when its opponent becomes unseen. Tray OnHide unregisters DR updates and clears its pool.
+            -- Keep the tray under the arena root instead, and hide only its visuals with alpha.
             -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L47-L62
             tray:SetAlpha(0);
-            if tray:GetParent() == member then tray:SetParent(slot.holder) end
+            if tray:GetParent() == member then
+                slot.stockParent = member;
+                tray:SetParent(arena);
+            end
+            AnchorDR(slot, nil, config);
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
             end
@@ -377,12 +377,6 @@ local function ClearAllSlots()
     for _, slot in pairs(slots) do ClearSlot(slot) end
 end
 
-local function SetRoundVisibility(inRound)
-    for _, slot in pairs(slots) do
-        slot.holder:SetShown(slot.enabled and inRound);
-    end
-end
-
 function SweepyBoop:SetupArenaDRFixed()
     if eventFrame then return end
 
@@ -400,7 +394,6 @@ function SweepyBoop:SetupArenaDRFixed()
             Refresh();
         elseif event == "PLAYER_ENTERING_WORLD" then
             ClearAllSlots();
-            SetRoundVisibility(InArenaRound());
             Refresh();
         elseif event == "ARENA_OPPONENT_UPDATE" then
             if reason ~= "cleared" then return end
@@ -410,10 +403,8 @@ function SweepyBoop:SetupArenaDRFixed()
                     break;
                 end
             end
-        else
-            local inRound = event ~= "PVP_MATCH_COMPLETE" and InArenaRound();
-            SetRoundVisibility(inRound);
-            if not inRound then ClearAllSlots() end
+        elseif event == "PVP_MATCH_COMPLETE" or not InArenaRound() then
+            ClearAllSlots();
         end
     end);
     CVarCallbackRegistry:RegisterCallback(enemyDRCVar, function()
