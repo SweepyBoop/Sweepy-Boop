@@ -270,19 +270,15 @@ addon.ScanUnitForSpec = function (unit)
     end
 end
 
-local specInfoByName = {};
 local specInfoByID = {};
 local specInfoByTooltip = {};
 
-local function AddSpecName(classFile, className, specName, info)
-    if not specName then return end
+local function AddSpecTooltip(className, specName, info)
+    if not className or not specName then return end
 
-    specInfoByName[classFile .. "-" .. specName] = info;
-    if className then
-        specInfoByTooltip[specName .. " " .. className] = info;
-        if addon.PROJECT_MAINLINE then
-            specInfoByTooltip[className .. " " .. specName] = info;
-        end
+    specInfoByTooltip[specName .. " " .. className] = info;
+    if addon.PROJECT_MAINLINE then
+        specInfoByTooltip[className .. " " .. specName] = info;
     end
 end
 
@@ -296,13 +292,13 @@ for _, classID in pairs(addon.CLASSID) do
             if specID and specName then
                 local info = { icon = icon, role = role };
                 specInfoByID[specID] = info;
-                AddSpecName(classFile, LOCALIZED_CLASS_NAMES_MALE[classFile], specName, info);
+                AddSpecTooltip(LOCALIZED_CLASS_NAMES_MALE[classFile], specName, info);
 
                 local femaleSpecName = specName;
                 if addon.PROJECT_MAINLINE then
                     femaleSpecName = select(2, GetSpecializationInfoForClassID(classID, specIndex, Enum.UnitSex.Female)) or specName;
                 end
-                AddSpecName(classFile, LOCALIZED_CLASS_NAMES_FEMALE[classFile], femaleSpecName, info);
+                AddSpecTooltip(LOCALIZED_CLASS_NAMES_FEMALE[classFile], femaleSpecName, info);
             end
         end
     end
@@ -347,21 +343,6 @@ addon.GetPlayerSpec = function (unitId)
     end
 
     if not addon.PROJECT_MAINLINE then return end
-
-    -- PvpInfoDocumentation marks GetScoreInfoByPlayerGuid secret during active matches.
-    if UnitInBattleground("player") then
-        local guid = UnitGUID(unitId);
-        if ( not addon.IsSecretValue(guid) ) and guid then
-            local score = C_PvP.GetScoreInfoByPlayerGuid(guid);
-            if ( not addon.IsSecretValue(score) ) and score then
-                local class, spec = score.classToken, score.talentSpec;
-                if ( not addon.IsSecretValue(class) ) and ( not addon.IsSecretValue(spec) ) and class and spec then
-                    local info = specInfoByName[class .. "-" .. spec];
-                    if info then return info end
-                end
-            end
-        end
-    end
 
     local specID = C_SpecializationInfo.GetInspectSpecialization(unitId);
     if ( not addon.IsSecretValue(specID) ) and specID then

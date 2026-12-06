@@ -406,7 +406,6 @@ function SweepyBoop:SetupNameplateModules()
         eventFrame:RegisterEvent(addon.UNIT_PET);
         eventFrame:RegisterEvent(addon.UNIT_PORTRAIT_UPDATE);
         eventFrame:RegisterEvent(addon.PORTRAITS_UPDATED);
-        eventFrame:RegisterEvent(addon.UPDATE_BATTLEFIELD_SCORE);
         eventFrame:RegisterEvent(addon.ARENA_OPPONENT_UPDATE);
         eventFrame:RegisterEvent(addon.ARENA_PREP_OPPONENT_SPECIALIZATIONS);
         eventFrame:RegisterEvent(addon.PVP_MATCH_STATE_CHANGED);
@@ -453,10 +452,6 @@ function SweepyBoop:SetupNameplateModules()
                 or event == addon.UNIT_PORTRAIT_UPDATE
                 or event == addon.PORTRAITS_UPDATED then
             SweepyBoop:RefreshAllNamePlates(true);
-        elseif event == addon.UPDATE_BATTLEFIELD_SCORE then
-            if UnitInBattleground("player") and ( not IsActiveBattlefieldArena() ) then
-                SweepyBoop:RefreshAllNamePlates();
-            end
         elseif event == addon.UNIT_FACTION then -- This is triggered for Mind Control
             if IsUnitIdInvalid(unitId) then return end
 
