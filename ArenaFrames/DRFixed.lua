@@ -17,10 +17,11 @@ local function InArenaRound()
 end
 
 local function LayoutIcons(slot)
-    local scale = GetConfig().iconScale;
+    local iconScale = GetConfig().iconScale;
+    local scale = iconScale;
     if slot.tray then scale = scale * slot.tray:GetEffectiveScale() / slot.holder:GetEffectiveScale() end
-    local inset = 2 / scale;
-    local nextIcon;
+    local inset = 2 / iconScale;
+    local nextIcon, rightmostIcon;
     for index = #slot.icons, 1, -1 do
         local icon = slot.icons[index];
         if icon.key then
@@ -29,10 +30,15 @@ local function LayoutIcons(slot)
             if nextIcon then
                 icon:SetPoint("RIGHT", nextIcon, "LEFT", -inset, 0);
             else
-                icon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -inset, inset);
+                rightmostIcon = icon;
             end
             nextIcon = icon;
         end
+    end
+    if rightmostIcon then
+        -- Blizzard's 30-unit minimum tray width adds a right inset only for a single icon.
+        local rightInset = nextIcon == rightmostIcon and inset or 0;
+        rightmostIcon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -rightInset, inset);
     end
 end
 
@@ -73,8 +79,12 @@ local function SetDRCooldown(icon, startTime)
 end
 
 local function AcquireIcon(slot)
-    for _, icon in ipairs(slot.icons) do
-        if not icon.key then return icon end
+    for index, icon in ipairs(slot.icons) do
+        if not icon.key then
+            table.remove(slot.icons, index);
+            table.insert(slot.icons, icon);
+            return icon;
+        end
     end
 
     local icon = CreateDRIcon(slot.holder);
@@ -158,6 +168,7 @@ end
 
 local function CreateSlot(arena, tray)
     local holder = CreateFrame("Frame", nil, arena);
+    holder:SetFrameStrata("BACKGROUND");
     holder:SetSize(1, 1);
     local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
     -- Blizzard creates and shows the pooled item before UpdateState starts its first cooldown.
@@ -176,9 +187,14 @@ local function DisableSlot(slot)
     ClearSlot(slot);
 end
 
-local function AnchorDR(holder, castBar, config)
+local function AnchorDR(slot, castBar, config)
+    local holder = slot.holder;
     holder:ClearAllPoints();
-    holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+    if slot.tray then
+        holder:SetPoint("BOTTOMRIGHT", slot.tray, "BOTTOMRIGHT", config.offsetX, config.offsetY);
+    else
+        holder:SetPoint("BOTTOMRIGHT", castBar, "TOPRIGHT", config.offsetX, 2 + config.offsetY);
+    end
 end
 
 local previewHeight = 176;
@@ -213,7 +229,7 @@ local function RefreshPreview(widget)
     local sample = widget.sample;
     local firstCategory = previewCategory or "Stun";
     local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
-    AnchorDR(sample.holder, sample.castBar, config);
+    AnchorDR(sample, sample.castBar, config);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
 
@@ -318,7 +334,7 @@ function SweepyBoop:RefreshArenaDRFixed()
             -- Alpha hides the stock visuals without triggering the tray's OnHide cleanup.
             -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L58-L62
             tray:SetAlpha(0);
-            AnchorDR(slot.holder, member.CastingBarFrame, config);
+            AnchorDR(slot, nil, config);
             for _, icon in ipairs(slot.icons) do
                 if icon.key then StyleIcon(icon, config) end
             end
