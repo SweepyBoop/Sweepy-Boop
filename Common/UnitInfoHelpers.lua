@@ -337,12 +337,8 @@ addon.GetPlayerSpec = function (unitId)
 
     -- Check each candidate line; the tooltip header isn't needed for spec matching.
     for _, line in ipairs(tooltipData.lines) do
-        local lineType = line and line.type;
         local lineText = line and line.leftText;
-        if ( not addon.IsSecretValue(lineText) )
-            and ( addon.PROJECT_MAINLINE or ( ( not addon.IsSecretValue(lineType) ) and lineType == Enum.TooltipDataLineType.None ) )
-            and lineText
-            and lineText ~= "" then
+        if ( not addon.IsSecretValue(lineText) ) and lineText then
             local specID = specIDByTooltip[lineText];
             if specID then
                 local iconID, role = select(4, GetSpecializationInfoByID(specID));
