@@ -36,9 +36,12 @@ local function LayoutIcons(slot)
         end
     end
     if rightmostIcon then
-        -- Blizzard's 30-unit minimum tray width adds a right inset only for a single icon.
-        local rightInset = nextIcon == rightmostIcon and inset or 0;
-        rightmostIcon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -rightInset, inset);
+        -- Keep the scaled rim clear of the aura and cast-bar borders at the stock anchor.
+        local rim = 2 * iconScale;
+        local stockRightInset = nextIcon == rightmostIcon and 2 or 0;
+        local rightInset = math.max(stockRightInset, rim - 4) / iconScale;
+        local bottomInset = math.max(2, rim) / iconScale;
+        rightmostIcon:SetPoint("BOTTOMRIGHT", slot.holder, "BOTTOMRIGHT", -rightInset, bottomInset);
     end
 end
 
@@ -168,7 +171,6 @@ end
 
 local function CreateSlot(arena, tray)
     local holder = CreateFrame("Frame", nil, arena);
-    holder:SetFrameStrata("BACKGROUND");
     holder:SetSize(1, 1);
     local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
     -- Blizzard creates and shows the pooled item before UpdateState starts its first cooldown.
