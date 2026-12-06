@@ -632,6 +632,7 @@ addon.GetMiscOptions = function (order, icon, SweepyBoopLDB)
                 order = 3,
                 type = "group",
                 name = L["Personal DR"],
+                hidden = not addon.PERSONAL_DR_ENABLED,
                 args = {
                     personalDR = {
                         order = 1,
