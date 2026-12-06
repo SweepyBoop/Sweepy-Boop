@@ -348,9 +348,8 @@ addon.GetPlayerSpec = function (unitId)
     for _, line in ipairs(tooltipData.lines) do
         local lineType = line and line.type;
         local lineText = line and line.leftText;
-        if ( not addon.IsSecretValue(lineType) )
-            and ( not addon.IsSecretValue(lineText) )
-            and lineType == Enum.TooltipDataLineType.None
+        if ( not addon.IsSecretValue(lineText) )
+            and ( addon.PROJECT_MAINLINE or ( ( not addon.IsSecretValue(lineType) ) and lineType == Enum.TooltipDataLineType.None ) )
             and lineText
             and lineText ~= "" then
             local specID = specIDByTooltip[lineText];
