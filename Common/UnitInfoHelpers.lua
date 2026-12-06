@@ -335,22 +335,10 @@ addon.GetPlayerSpec = function (unitId)
         return addon.cachedPlayerSpec[tooltipGUID];
     end
 
-    -- Skip if line.leftText is secret, i.e., can't parse
-    local firstLine = tooltipData.lines[1];
-    local firstLineText = firstLine and firstLine.leftText;
-    if addon.IsSecretValue(firstLineText) or ( not firstLineText ) then
-        return nil;
-    end
-
-    -- Iterate through tooltip lines to find the spec name
+    -- Check each candidate line; the tooltip header isn't needed for spec matching.
     for _, line in ipairs(tooltipData.lines) do
-        local lineType = line and line.type;
         local lineText = line and line.leftText;
-        if ( not addon.IsSecretValue(lineType) )
-            and ( not addon.IsSecretValue(lineText) )
-            and lineType == Enum.TooltipDataLineType.None
-            and lineText
-            and lineText ~= "" then
+        if ( not addon.IsSecretValue(lineText) ) and lineText then
             local specID = specIDByTooltip[lineText];
             if specID then
                 local iconID, role = select(4, GetSpecializationInfoByID(specID));
