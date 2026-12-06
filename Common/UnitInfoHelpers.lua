@@ -270,40 +270,40 @@ addon.ScanUnitForSpec = function (unit)
     end
 end
 
-local specInfoByID = {};
-local specInfoByTooltip = {};
-
-local function AddSpecTooltip(className, specName, info)
-    if not className or not specName then return end
-
-    specInfoByTooltip[specName .. " " .. className] = info;
-    if addon.PROJECT_MAINLINE then
-        specInfoByTooltip[className .. " " .. specName] = info;
-    end
-end
-
+-- C_PvP.GetScoreInfoByPlayerGuid returns localized spec name
+-- There are Frost Mage and Frost DK, but the spec name is "Frost" for both...
+-- We need to append class info as well
+local specInfoByName = {};
+local specIDByTooltip = {}; -- To retrieve specID from tooltip
 for _, classID in pairs(addon.CLASSID) do
-    local classInfo = C_CreatureInfo.GetClassInfo(classID);
-    if classInfo and classInfo.classFile then
-        local classFile = classInfo.classFile;
-        local numSpecs = addon.PROJECT_MAINLINE and C_SpecializationInfo.GetNumSpecializationsForClassID(classID) or 4;
-        for specIndex = 1, numSpecs do
-            local specID, specName, _, icon, role = GetSpecializationInfoForClassID(classID, specIndex);
-            if specID and specName then
-                local info = { icon = icon, role = role };
-                specInfoByID[specID] = info;
-                AddSpecTooltip(LOCALIZED_CLASS_NAMES_MALE[classFile], specName, info);
+    for specIndex = 1, 4 do
+        local specID, specName, _, icon, role = GetSpecializationInfoForClassID(classID, specIndex);
+        local classInfo = C_CreatureInfo.GetClassInfo(classID);
+        if specName and classInfo and classInfo.classFile then
+            local classFile = classInfo.classFile;
+            specInfoByName[classFile .. "-" .. specName] = { icon = icon, role = role };
 
-                local femaleSpecName = specName;
-                if addon.PROJECT_MAINLINE then
-                    femaleSpecName = select(2, GetSpecializationInfoForClassID(classID, specIndex, Enum.UnitSex.Female)) or specName;
-                end
-                AddSpecTooltip(LOCALIZED_CLASS_NAMES_FEMALE[classFile], femaleSpecName, info);
+            local localizedClassMale = LOCALIZED_CLASS_NAMES_MALE[classFile];
+            if localizedClassMale then
+                specIDByTooltip[specName .. " " .. localizedClassMale] = specID;
+                --print(specName .. " " .. localizedClassMale, specID); -- Debug
+            end
+
+            local localizedClassFemale = LOCALIZED_CLASS_NAMES_FEMALE[classFile];
+            if localizedClassFemale and ( localizedClassFemale ~= localizedClassMale ) then
+                specIDByTooltip[specName .. " " .. localizedClassFemale] = specID;
+                --print(specName .. " " .. localizedClassFemale, specID); -- Debug
             end
         end
     end
 end
 
+-- Battleground enemy info parser
+-- Use tooltip to get spec - this works even when UnitGUID/UnitName return secret values
+-- Tooltip shows "Spec Class" format (e.g., "Frost Mage", "Arms Warrior")
+-- Key insight: tooltipData.guid works even when UnitGUID() returns secret values
+
+-- Cache by GUID from tooltip (more persistent than unitId token)
 addon.cachedPlayerSpec = {};
 
 local refreshFrame = CreateFrame("Frame");
@@ -314,38 +314,56 @@ refreshFrame:SetScript("OnEvent", function (self, event)
 end)
 
 addon.GetPlayerSpec = function (unitId)
-    if ( not unitId ) or ( not UnitIsPlayer(unitId) ) then return end
+    if not unitId then return nil end
 
+    -- Check if unit is a player
+    if not UnitIsPlayer(unitId) then
+        return nil;
+    end
+
+    -- Use tooltip - tooltipData.guid works even when UnitGUID() is secret
     local tooltipData = C_TooltipInfo.GetUnit(unitId);
-    local lines = ( not addon.IsSecretValue(tooltipData) ) and tooltipData and tooltipData.lines;
-    if ( not addon.IsSecretValue(lines) ) and lines then
-        local guid = tooltipData.guid;
-        local canCache = ( not addon.IsSecretValue(guid) ) and guid ~= nil;
-        if canCache and addon.cachedPlayerSpec[guid] then
-            return addon.cachedPlayerSpec[guid];
-        end
+    if not tooltipData or not tooltipData.lines then
+        return nil;
+    end
 
-        for i = 2, #lines do
-            local line = lines[i];
-            local text = line and line.leftText;
-            local lineType = line and line.type;
-            if ( not addon.IsSecretValue(text) ) and text
-                and ( addon.PROJECT_MAINLINE or ( ( not addon.IsSecretValue(lineType) ) and lineType == Enum.TooltipDataLineType.None ) ) then
-                local info = specInfoByTooltip[text];
-                if info then
-                    if canCache then
-                        addon.cachedPlayerSpec[guid] = info;
-                    end
-                    return info;
+    local tooltipGUID = tooltipData.guid;
+    local canCache = ( not addon.IsSecretValue(tooltipGUID) ) and tooltipGUID ~= nil;
+
+    -- Return cached specInfo if already found
+    if canCache and addon.cachedPlayerSpec[tooltipGUID] then
+        return addon.cachedPlayerSpec[tooltipGUID];
+    end
+
+    -- Retail can still expose the spec line when the tooltip header is secret.
+    if not addon.PROJECT_MAINLINE then
+        local firstLine = tooltipData.lines[1];
+        local firstLineText = firstLine and firstLine.leftText;
+        if addon.IsSecretValue(firstLineText) or ( not firstLineText ) then
+            return nil;
+        end
+    end
+
+    -- Iterate through tooltip lines to find the spec name
+    for _, line in ipairs(tooltipData.lines) do
+        local lineType = line and line.type;
+        local lineText = line and line.leftText;
+        if ( not addon.IsSecretValue(lineType) )
+            and ( not addon.IsSecretValue(lineText) )
+            and lineType == Enum.TooltipDataLineType.None
+            and lineText
+            and lineText ~= "" then
+            local specID = specIDByTooltip[lineText];
+            if specID then
+                local iconID, role = select(4, GetSpecializationInfoByID(specID));
+                local specInfo = { icon = iconID, role = role };
+                if canCache then
+                    addon.cachedPlayerSpec[tooltipGUID] = specInfo;
                 end
+                return specInfo;
             end
         end
     end
 
-    if not addon.PROJECT_MAINLINE then return end
-
-    local specID = C_SpecializationInfo.GetInspectSpecialization(unitId);
-    if ( not addon.IsSecretValue(specID) ) and specID then
-        return specInfoByID[specID];
-    end
+    return nil;
 end

@@ -406,9 +406,12 @@ function SweepyBoop:SetupNameplateModules()
         eventFrame:RegisterEvent(addon.UNIT_PET);
         eventFrame:RegisterEvent(addon.UNIT_PORTRAIT_UPDATE);
         eventFrame:RegisterEvent(addon.PORTRAITS_UPDATED);
-        eventFrame:RegisterEvent(addon.ARENA_OPPONENT_UPDATE);
-        eventFrame:RegisterEvent(addon.ARENA_PREP_OPPONENT_SPECIALIZATIONS);
-        eventFrame:RegisterEvent(addon.PVP_MATCH_STATE_CHANGED);
+        eventFrame:RegisterEvent(addon.UPDATE_BATTLEFIELD_SCORE);
+        -- CompactUnitFrame_UpdateName should refresh arena numbers when opponent names
+        -- become available. If numbers or spec icons still miss visibility/shuffle updates,
+        -- register ARENA_OPPONENT_UPDATE and refresh visible frames with UpdateWidgets and
+        -- UpdateArenaNameplateNumber.
+        -- eventFrame:RegisterEvent(addon.ARENA_OPPONENT_UPDATE);
     else
         eventFrame:RegisterEvent(addon.UNIT_AURA); -- Secret values in Retail
     end
@@ -441,17 +444,23 @@ function SweepyBoop:SetupNameplateModules()
             end
         elseif event == addon.PLAYER_TARGET_CHANGED then
             SweepyBoop:RefreshAllNamePlates();
-        elseif event == addon.ARENA_OPPONENT_UPDATE
-                or event == addon.ARENA_PREP_OPPONENT_SPECIALIZATIONS
-                or event == addon.PVP_MATCH_STATE_CHANGED then
-            if IsActiveBattlefieldArena() then
-                SweepyBoop:RefreshAllNamePlates();
-            end
         elseif event == addon.GROUP_ROSTER_UPDATE
                 or event == addon.UNIT_PET
                 or event == addon.UNIT_PORTRAIT_UPDATE
                 or event == addon.PORTRAITS_UPDATED then
             SweepyBoop:RefreshAllNamePlates(true);
+        elseif event == addon.UPDATE_BATTLEFIELD_SCORE then
+            if ( UnitInBattleground("player") == nil ) then return end -- Only needed in battlegrounds for updating visible spec icons
+            local nameplates = C_NamePlate.GetNamePlates();
+            for i = 1, #(nameplates) do
+                local nameplate = nameplates[i];
+                if nameplate and nameplate.UnitFrame then
+                    if IsForbiddenSafe(nameplate.UnitFrame) then return end
+                    if nameplate.UnitFrame.optionTable.showPvPClassificationIndicator then
+                        addon.UpdateSpecIcon(nameplate);
+                    end
+                end
+            end
         elseif event == addon.UNIT_FACTION then -- This is triggered for Mind Control
             if IsUnitIdInvalid(unitId) then return end
 
