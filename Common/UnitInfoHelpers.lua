@@ -335,16 +335,7 @@ addon.GetPlayerSpec = function (unitId)
         return addon.cachedPlayerSpec[tooltipGUID];
     end
 
-    -- Retail can still expose the spec line when the tooltip header is secret.
-    if not addon.PROJECT_MAINLINE then
-        local firstLine = tooltipData.lines[1];
-        local firstLineText = firstLine and firstLine.leftText;
-        if addon.IsSecretValue(firstLineText) or ( not firstLineText ) then
-            return nil;
-        end
-    end
-
-    -- Iterate through tooltip lines to find the spec name
+    -- Check each candidate line; the tooltip header isn't needed for spec matching.
     for _, line in ipairs(tooltipData.lines) do
         local lineType = line and line.type;
         local lineText = line and line.leftText;
