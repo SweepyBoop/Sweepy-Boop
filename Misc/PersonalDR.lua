@@ -712,3 +712,104 @@ function SweepyBoop:ResetPersonalDR()
         UpdateDRs();
     end
 end
+
+if addon.PROJECT_MAINLINE then
+    local drEvent = "UNIT_SPELL_DIMINISH_CATEGORY_STATE_UPDATED";
+    local allFrame, playerFrame, probeCooldown, probeTexture;
+    local allCount, playerCount, readableSelfCount;
+    local enabled = false;
+
+    local function ProbePrint(message)
+        print("[SweepyBoop DR probe] " .. message);
+    end
+
+    local function DescribeField(value)
+        if issecretvalue(value) then return "secret" end
+        if value == nil then return "missing" end
+        return "readable";
+    end
+
+    local function CheckWidget(method, widget, ...)
+        if not method then return "unavailable" end
+        local ok = pcall(method, widget, ...);
+        return ok and "accepted" or "rejected";
+    end
+
+    local function OnProbeEvent(self, _, unit, tracker)
+        local _, instanceType = IsInInstance();
+        if instanceType ~= "arena" then return end
+
+        local playerFiltered = self == playerFrame;
+        if playerFiltered then
+            playerCount = playerCount + 1;
+        else
+            allCount = allCount + 1;
+        end
+
+        local unitLabel = DescribeField(unit);
+        if unitLabel == "readable" then
+            if unit == "player" then
+                unitLabel = "player";
+                if not playerFiltered then readableSelfCount = readableSelfCount + 1 end
+            elseif type(unit) == "string" and unit:match("^arena%d+$") then
+                unitLabel = "arena opponent";
+            else
+                unitLabel = "other";
+            end
+        end
+        local prefix = (playerFiltered and "player-filtered" or "all") .. " unit=" .. unitLabel;
+        local trackerLabel = DescribeField(tracker);
+        if trackerLabel ~= "readable" or type(tracker) ~= "table" or not canaccesstable(tracker) then
+            ProbePrint(prefix .. " tracker=" .. (trackerLabel == "readable" and "not indexable" or trackerLabel));
+            return;
+        end
+
+        ProbePrint(prefix .. " category=" .. DescribeField(tracker.category)
+            .. " startTime=" .. DescribeField(tracker.startTime)
+            .. " duration=" .. DescribeField(tracker.duration)
+            .. " showCountdown=" .. DescribeField(tracker.showCountdown)
+            .. " isImmune=" .. DescribeField(tracker.isImmune)
+            .. " | SetCooldown=" .. CheckWidget(probeCooldown.SetCooldown, probeCooldown, tracker.startTime, tracker.duration)
+            .. " SetAlphaFromBoolean=" .. CheckWidget(probeTexture.SetAlphaFromBoolean, probeTexture, tracker.isImmune));
+    end
+
+    SLASH_SWEEPYBOOPDRPROBE1 = "/sbdrprobe";
+    SlashCmdList.SWEEPYBOOPDRPROBE = function()
+        if enabled then
+            allFrame:UnregisterEvent(drEvent);
+            playerFrame:UnregisterEvent(drEvent);
+            enabled = false;
+            ProbePrint(("off: %d total events, %d readable player events, %d player-filtered events")
+                :format(allCount, readableSelfCount, playerCount));
+            return;
+        end
+
+        if not (issecretvalue and canaccesstable) then
+            ProbePrint("This client does not expose the required secret-value checks.");
+            return;
+        end
+
+        if not allFrame then
+            allFrame = CreateFrame("Frame");
+            playerFrame = CreateFrame("Frame");
+            allFrame:SetScript("OnEvent", OnProbeEvent);
+            playerFrame:SetScript("OnEvent", OnProbeEvent);
+            allFrame:Hide();
+            probeCooldown = CreateFrame("Cooldown", nil, allFrame);
+            probeTexture = allFrame:CreateTexture();
+        end
+
+        local ok, registered = pcall(allFrame.RegisterEvent, allFrame, drEvent);
+        if not ok or registered == false or not allFrame:IsEventRegistered(drEvent) then
+            ProbePrint("The client did not accept the event registration.");
+            return;
+        end
+
+        local unitOK, unitRegistered = pcall(playerFrame.RegisterUnitEvent, playerFrame, drEvent, "player");
+        local playerFilter = unitOK and unitRegistered ~= false and playerFrame:IsEventRegistered(drEvent);
+        if not playerFilter then playerFrame:UnregisterEvent(drEvent) end
+        allCount, playerCount, readableSelfCount = 0, 0, 0;
+        enabled = true;
+        ProbePrint("on (arena only); player-filtered registration " .. (playerFilter and "accepted" or "unavailable") .. ".");
+    end;
+end
