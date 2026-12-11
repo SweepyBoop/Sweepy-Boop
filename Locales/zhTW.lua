@@ -354,7 +354,9 @@ L["Show large crowd-control debuffs to the right of Blizzard raid-style frames."
 L["Max Icons"] = "最大圖示數";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "每個團隊框架旁顯示的控場減益圖示最大數量。";
 L["Decimal Threshold"] = "小數門檻";
-L["DR Fixed"] = "遞減顯示修正";
+L["Diminishing returns"] = "遞減效果";
+L["Nameplates"] = "名條";
+L["No nameplate DR settings yet."] = "目前沒有名條遞減設定。";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "用潛行時仍可見的倒數計時取代暴雪的競技場遞減圖示。必須啟用暴雪的敵方遞減顯示設定。";
 L["Icon source"] = "圖示來源";
 L["Blizzard category icon"] = "暴雪類別圖示";

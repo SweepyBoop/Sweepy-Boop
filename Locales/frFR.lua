@@ -354,7 +354,9 @@ L["Show large crowd-control debuffs to the right of Blizzard raid-style frames."
 L["Max Icons"] = "Icônes max";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Nombre maximal d'icônes d'affaiblissements de contrôle de foule à afficher à côté de chaque cadre de raid.";
 L["Decimal Threshold"] = "Seuil décimal";
-L["DR Fixed"] = "Correction des DR";
+L["Diminishing returns"] = "Rendements décroissants";
+L["Nameplates"] = "Barres d’info";
+L["No nameplate DR settings yet."] = "Aucun réglage de DR pour les barres d’info pour le moment.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Remplace les icônes de DR d’arène de Blizzard par des comptes à rebours qui restent visibles en mode furtif. L’option Blizzard des rendements décroissants des ennemis doit être activée.";
 L["Icon source"] = "Source de l’icône";
 L["Blizzard category icon"] = "Icône de catégorie de Blizzard";

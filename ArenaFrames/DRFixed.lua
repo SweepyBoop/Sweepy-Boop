@@ -475,7 +475,7 @@ function addon.GetArenaDRFixedOptions()
     end
 
     return {
-        type = "group", order = 3, name = L["DR Fixed"], args = args,
+        type = "group", order = 1, name = L["Arena frames"], args = args,
         get = function(info) return GetConfig()[info[#info]] end,
         set = SetOption,
     };

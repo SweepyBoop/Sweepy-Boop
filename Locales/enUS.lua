@@ -358,7 +358,9 @@ L["Show large crowd-control debuffs to the right of Blizzard raid-style frames."
 L["Max Icons"] = "Max Icons";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Maximum number of crowd-control debuff icons to show beside each raid frame.";
 L["Decimal Threshold"] = "Decimal Threshold";
-L["DR Fixed"] = "DR Fixed";
+L["Diminishing returns"] = "Diminishing returns";
+L["Nameplates"] = "Nameplates";
+L["No nameplate DR settings yet."] = "No nameplate DR settings yet.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled.";
 L["Icon source"] = "Icon source";
 L["Blizzard category icon"] = "Blizzard category icon";
