@@ -355,6 +355,7 @@ L["Max Icons"] = "Max. Symbole";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Maximale Anzahl von Kontrolleffekt-Schwächungszauber-Symbolen, die neben jedem Schlachtzugsfenster angezeigt werden.";
 L["Decimal Threshold"] = "Dezimalschwelle";
 L["Diminishing returns"] = "Abnehmende Wirkung";
+L["DR Categories"] = "DR-Kategorien";
 L["Nameplates"] = "Namensplaketten";
 L["No nameplate DR settings yet."] = "Noch keine DR-Einstellungen für Namensplaketten.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Ersetzt Blizzards Arena-DR-Symbole durch Countdowns, die auch bei Verstohlenheit sichtbar bleiben. Blizzards Einstellung für die abnehmende Wirkung bei Gegnern muss aktiviert sein.";

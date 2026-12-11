@@ -13,6 +13,10 @@ local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
 end
 
+local function IsCategoryEnabled(config, category)
+    return category == nil or not config.disabledCategories[tostring(category)];
+end
+
 local function InArenaRound()
     return C_PvP.IsMatchConsideredArena() and C_PvP.GetActiveMatchState() == Enum.PvPMatchState.Engaged;
 end
@@ -135,7 +139,10 @@ end
 local function StartTimer(slot, source)
     if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
 
+    local config = GetConfig();
     local key, category, texture = GetSourceKey(source);
+    if not IsCategoryEnabled(config, category) then return end
+
     local icon = slot.active[key];
     local isNew = not icon;
     if isNew then
@@ -145,7 +152,7 @@ local function StartTimer(slot, source)
     end
     icon.category = category;
     icon.stockTexture = texture;
-    StyleIcon(icon, GetConfig());
+    StyleIcon(icon, config);
     SetDRState(icon, source.ImmunityIndicator:IsShown());
     if isNew then LayoutIcons(slot) end
     icon:Show();
@@ -205,24 +212,48 @@ local function AnchorDR(slot, castBar, config)
 end
 
 local previewHeight = 176;
-local previewSpells = { Root = 339, Taunt = 355, Stun = 408, AoEKnockback = 132469,
-    Incapacitate = 118, Disorient = 2094, Silence = 15487, Disarm = 236077 };
+local drCategories = {
+    { "Root", "Root", 339 }, { "Taunt", "Taunt", 355 }, { "Stun", "Stun", 408 },
+    { "AoEKnockback", "AoE knockback", 132469 }, { "Incapacitate", "Incapacitate", 118 },
+    { "Disorient", "Disorient", 2094 }, { "Silence", "Silence", 15487 }, { "Disarm", "Disarm", 236077 },
+};
 
-local function GetPreviewTexture(categoryName)
-    local info = C_SpellDiminish.GetSpellDiminishCategoryInfo(Enum.SpellDiminishCategory[categoryName]);
+local function GetPreviewTexture(categoryID, spellID)
+    local info = C_SpellDiminish.GetSpellDiminishCategoryInfo(categoryID);
     if not addon.IsSecretValue(info) and type(info) == "table" then
         local texture = info.icon;
         if not addon.IsSecretValue(texture) and texture then return texture end
     end
-    return C_Spell.GetSpellTexture(previewSpells[categoryName]);
+    return C_Spell.GetSpellTexture(spellID);
+end
+
+local function GetPreviewCategories(config)
+    local enabled, byName = {}, {};
+    local categoryEnum = Enum.SpellDiminishCategory or {};
+    for _, category in ipairs(drCategories) do
+        local id = categoryEnum[category[1]];
+        if id ~= nil and IsCategoryEnabled(config, id) then
+            enabled[#enabled + 1] = category;
+            byName[category[1]] = category;
+        end
+    end
+
+    local first = byName[previewCategory or "Stun"] or byName.Stun or byName.Root or enabled[1];
+    if not first then return {} end
+    local second = byName[first[1] == "Root" and "Stun" or "Root"];
+    if not second then second = enabled[1] ~= first and enabled[1] or enabled[2] end
+    return { first, second };
 end
 
 local function StartPreviewCooldown(icon)
     SetDRCooldown(icon, GetTime() - addon.DR_WINDOW_DURATION + icon.previewRemaining);
 end
 
-local function StopPreview(widget)
-    for _, icon in ipairs(widget.sample.icons) do
+local function StopPreview(widget, firstIndex)
+    local icons = widget.sample.icons;
+    for index = firstIndex or 1, #icons do
+        local icon = icons[index];
+        icon.key = nil;
         icon.previewActive = false;
         icon:Hide();
         icon.Cooldown:Clear();
@@ -234,17 +265,16 @@ local function RefreshPreview(widget)
 
     local config = GetConfig();
     local sample = widget.sample;
-    local firstCategory = previewCategory or "Stun";
-    local categories = { firstCategory, firstCategory == "Root" and "Stun" or "Root" };
+    local categories = GetPreviewCategories(config);
     AnchorDR(sample, sample.castBar, config);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
+    StopPreview(widget, #categories + 1);
 
-    for index, categoryName in ipairs(categories) do
+    for index, category in ipairs(categories) do
         local icon = sample.icons[index];
         if not icon then
             icon = CreateDRIcon(sample.holder);
-            icon.key = index;
             icon.previewRemaining = index == 1 and 4.5 or 8;
             SetDRState(icon, index == 2);
             icon.Cooldown:SetScript("OnCooldownDone", function()
@@ -252,8 +282,9 @@ local function RefreshPreview(widget)
             end);
             sample.icons[index] = icon;
         end
-        icon.category = Enum.SpellDiminishCategory[categoryName];
-        icon.stockTexture = GetPreviewTexture(categoryName);
+        icon.key = index;
+        icon.category = Enum.SpellDiminishCategory[category[1]];
+        icon.stockTexture = GetPreviewTexture(icon.category, category[3]);
         StyleIcon(icon, config);
         icon:Show();
         if not icon.previewActive then
@@ -352,7 +383,13 @@ function SweepyBoop:RefreshArenaDRFixed()
             end
             AnchorDR(slot, nil, config);
             for _, icon in ipairs(slot.icons) do
-                if icon.key then StyleIcon(icon, config) end
+                if icon.key then
+                    if IsCategoryEnabled(config, icon.category) then
+                        StyleIcon(icon, config);
+                    else
+                        ReleaseIcon(slot, icon);
+                    end
+                end
             end
             LayoutIcons(slot);
         elseif slot then
@@ -446,16 +483,24 @@ function addon.GetArenaDRFixedOptions()
     args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
     args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 
-    local categories = {
-        { "Root", L["Root"] }, { "Taunt", L["Taunt"] }, { "Stun", L["Stun"] }, { "AoEKnockback", L["AoE knockback"] },
-        { "Incapacitate", L["Incapacitate"] }, { "Disorient", L["Disorient"] }, { "Silence", L["Silence"] }, { "Disarm", L["Disarm"] },
-    };
-    for order, category in ipairs(categories) do
-        local value = Enum.SpellDiminishCategory and Enum.SpellDiminishCategory[category[1]];
+    local categoryEnum = Enum.SpellDiminishCategory or {};
+    local categoryToggles = {};
+    for order, category in ipairs(drCategories) do
+        local categoryName, label = category[1], L[category[2]];
+        local value = categoryEnum[categoryName];
         if value ~= nil then
             local key = tostring(value);
+            categoryToggles[key] = {
+                type = "toggle", order = order, name = label,
+                get = function() return IsCategoryEnabled(GetConfig(), value) end,
+                set = function(_, enabled)
+                    GetConfig().disabledCategories[key] = not enabled or nil;
+                    if enabled then previewCategory = categoryName end
+                    Refresh();
+                end,
+            };
             args["spell" .. key] = {
-                type = "input", order = 10 + order, name = L["%s spell ID"]:format(category[2]),
+                type = "input", order = 10 + order, name = L["%s spell ID"]:format(label),
                 desc = L["Leave blank to use Blizzard's category icon."], disabled = IsDisabled,
                 hidden = function() return GetConfig().iconMode ~= "static" end,
                 get = function() return tostring(GetConfig().spellIDs[key] or "") end,
@@ -467,11 +512,17 @@ function addon.GetArenaDRFixedOptions()
                 end,
                 set = function(_, text)
                     GetConfig().spellIDs[key] = tonumber(text);
-                    previewCategory = category[1];
+                    previewCategory = categoryName;
                     Refresh();
                 end,
             };
         end
+    end
+    if next(categoryToggles) then
+        args.categories = {
+            type = "group", order = 20, name = L["DR Categories"], inline = true,
+            disabled = IsDisabled, args = categoryToggles,
+        };
     end
 
     return {

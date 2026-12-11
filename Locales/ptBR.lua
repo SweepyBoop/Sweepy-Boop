@@ -350,6 +350,7 @@ L["Max Icons"] = "Máximo de ícones";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Número máximo de ícones de penalidades de controle a mostrar ao lado de cada quadro de raide.";
 L["Decimal Threshold"] = "Limite decimal";
 L["Diminishing returns"] = "Retornos decrescentes";
+L["DR Categories"] = "Categorias de DR";
 L["Nameplates"] = "Placas de nome";
 L["No nameplate DR settings yet."] = "Ainda não há configurações de DR para placas de nome.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Substitui os ícones de DR de arena da Blizzard por contagens regressivas que continuam visíveis durante a furtividade. A opção da Blizzard de retornos decrescentes dos inimigos precisa estar ativada.";

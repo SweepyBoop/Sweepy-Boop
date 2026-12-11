@@ -355,6 +355,7 @@ L["Max Icons"] = "最大图标数";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "每个团队框体旁显示的控制减益图标最大数量。";
 L["Decimal Threshold"] = "小数阈值";
 L["Diminishing returns"] = "递减效果";
+L["DR Categories"] = "递减类别";
 L["Nameplates"] = "姓名板";
 L["No nameplate DR settings yet."] = "暂时没有姓名板递减设置。";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "用潜行时仍可见的倒计时替换暴雪的竞技场递减图标。必须启用暴雪的敌方递减显示设置。";

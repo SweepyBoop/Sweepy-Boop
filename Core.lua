@@ -132,6 +132,7 @@ local defaults = {
                 decimalThreshold = 3,
                 iconMode = "blizzard",
                 spellIDs = {},
+                disabledCategories = {},
             },
             arenaCooldownTrackerEnabled = true,
             arenaCooldownSecondaryBar = false,

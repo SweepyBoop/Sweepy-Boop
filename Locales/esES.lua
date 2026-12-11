@@ -352,6 +352,7 @@ local function ApplyTranslations(locale)
     L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Número máximo de iconos de perjuicios de control de masas que se muestran junto a cada marco de banda.";
     L["Decimal Threshold"] = "Umbral decimal";
     L["Diminishing returns"] = "Rendimientos decrecientes";
+    L["DR Categories"] = "Categorías de DR";
     L["Nameplates"] = "Placas de nombre";
     L["No nameplate DR settings yet."] = "Aún no hay ajustes de DR para las placas de nombre.";
     L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Sustituye los iconos de DR de arena de Blizzard por cuentas atrás que siguen visibles durante el sigilo. Debe estar activada la opción de Blizzard de rendimientos decrecientes de los enemigos.";
