@@ -354,7 +354,10 @@ L["Show large crowd-control debuffs to the right of Blizzard raid-style frames."
 L["Max Icons"] = "Макс. значков";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "Максимальное число значков дебаффов контроля рядом с каждой рейдовой рамкой.";
 L["Decimal Threshold"] = "Порог десятых";
-L["DR Fixed"] = "Исправление DR";
+L["Diminishing returns"] = "Убывающая эффективность";
+L["DR Categories"] = "Категории DR";
+L["Nameplates"] = "Индикаторы здоровья";
+L["No nameplate DR settings yet."] = "Настроек DR для индикаторов здоровья пока нет.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "Заменяет стандартные значки DR на арене таймерами, которые остаются видны, когда противник уходит в незаметность. В настройках Blizzard должно быть включено отображение снижения эффективности контроля у противников.";
 L["Icon source"] = "Источник значка";
 L["Blizzard category icon"] = "Стандартный значок категории";

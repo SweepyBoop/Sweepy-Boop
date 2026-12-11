@@ -110,13 +110,8 @@ local function CreatePreviewSlot(parent)
     return slot;
 end
 
-local function BuildSample(parent)
-    local sample = CreateFrame("Frame", nil, parent);
-    sample:SetPoint("TOPLEFT", parent, "TOPLEFT", previewLeftInset, -28);
-    sample:SetSize(sampleWidth, sampleHeight);
-
-    local health = CreateFrame("Frame", nil, sample);
-    health:SetPoint("CENTER", sample, "CENTER", 0, 0);
+function addon.CreateNameplatePreviewHealthBar(parent)
+    local health = CreateFrame("Frame", nil, parent);
     health:SetSize(healthWidth, healthHeight);
 
     local healthBorder = health:CreateTexture(nil, "BACKGROUND");
@@ -147,6 +142,16 @@ local function BuildSample(parent)
     nameText:SetPoint("LEFT", health, "LEFT", 8, 0);
     nameText:SetText(addon.L["Target Name"]);
     nameText:SetTextColor(1, 0.92, 0.78, 1);
+    return health;
+end
+
+local function BuildSample(parent)
+    local sample = CreateFrame("Frame", nil, parent);
+    sample:SetPoint("TOPLEFT", parent, "TOPLEFT", previewLeftInset, -28);
+    sample:SetSize(sampleWidth, sampleHeight);
+
+    local health = addon.CreateNameplatePreviewHealthBar(sample);
+    health:SetPoint("CENTER", sample, "CENTER", 0, 0);
 
     local leftRail = CreateFrame("Frame", nil, sample);
     leftRail:SetSize(1, 1);

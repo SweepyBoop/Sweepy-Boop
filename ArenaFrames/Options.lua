@@ -416,7 +416,16 @@ addon.GetMainlineArenaFrameOptions = function(order)
                     },
                 },
             },
-            drFixed = addon.GetArenaDRFixedOptions(),
+            drFixed = {
+                order = 3,
+                type = "group",
+                childGroups = "tab",
+                name = addon.L["Diminishing returns"],
+                args = {
+                    arenaFrames = addon.GetArenaDRFixedOptions(),
+                    nameplates = addon.GetNameplateDROptions(),
+                },
+            },
             voiceAnnouncements = {
                 order = 2,
                 type = "group",

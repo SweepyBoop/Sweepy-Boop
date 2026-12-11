@@ -354,7 +354,10 @@ L["Show large crowd-control debuffs to the right of Blizzard raid-style frames."
 L["Max Icons"] = "최대 아이콘";
 L["Maximum number of crowd-control debuff icons to show beside each raid frame."] = "각 공격대 프레임 옆에 표시할 군중 제어 약화 효과 아이콘의 최대 개수입니다.";
 L["Decimal Threshold"] = "소수점 기준";
-L["DR Fixed"] = "DR 표시 수정";
+L["Diminishing returns"] = "점감";
+L["DR Categories"] = "점감 분류";
+L["Nameplates"] = "이름표";
+L["No nameplate DR settings yet."] = "아직 이름표 점감 설정이 없습니다.";
 L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."] = "블리자드 투기장 점감 아이콘을 은신 중에도 보이는 카운트다운으로 대체합니다. 블리자드의 적 점감 표시 설정을 켜야 합니다.";
 L["Icon source"] = "아이콘 출처";
 L["Blizzard category icon"] = "블리자드 분류 아이콘";
