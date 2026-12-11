@@ -494,7 +494,7 @@ function addon.GetArenaDRFixedOptions()
                 type = "toggle", order = order, name = label,
                 get = function() return IsCategoryEnabled(GetConfig(), value) end,
                 set = function(_, enabled)
-                    GetConfig().disabledCategories[key] = not enabled or nil;
+                    GetConfig().disabledCategories[key] = not enabled;
                     if enabled then previewCategory = categoryName end
                     Refresh();
                 end,

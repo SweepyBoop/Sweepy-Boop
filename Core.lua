@@ -352,6 +352,12 @@ if addon.internal then -- Set default for internal version
     defaults.profile.arenaFrames.arenaOffensiveIconsEnabled = true;
     defaults.profile.arenaFrames.drFixed.enabled = true;
     defaults.profile.arenaFrames.drFixed.iconScale = 1.25;
+    local categoryEnum = Enum.SpellDiminishCategory or {};
+    local disabledCategories = defaults.profile.arenaFrames.drFixed.disabledCategories;
+    for _, name in ipairs({ "Taunt", "AoEKnockback", "Silence", "Disarm" }) do
+        local category = categoryEnum[name];
+        if category ~= nil then disabledCategories[tostring(category)] = true end
+    end
     defaults.profile.arenaFrames.arenaStandaloneOffensiveIconsEnabled = false;
     defaults.profile.arenaFrames.showUnusedIcons = true;
     defaults.profile.arenaFrames.unusedIconAlpha = 1;
