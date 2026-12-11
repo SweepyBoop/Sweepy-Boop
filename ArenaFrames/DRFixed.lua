@@ -479,7 +479,7 @@ local function CreatePreviewWidget(isNameplate)
     disabledText:SetText(addon.L["Disabled"]);
 
     local canvas = CreateFrame("Frame", nil, frame);
-    canvas:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -24);
+    canvas:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, isNameplate and -20 or -24);
     canvas:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 4);
     canvas:SetClipsChildren(true);
     local background = canvas:CreateTexture(nil, "BACKGROUND");
@@ -491,7 +491,7 @@ local function CreatePreviewWidget(isNameplate)
     local sample = { canvas = canvas, holder = holder, icons = {}, nameplate = isNameplate };
     if isNameplate then
         sample.health = addon.CreateNameplatePreviewHealthBar(canvas);
-        sample.health:SetPoint("CENTER", canvas, "CENTER", 0, -22);
+        sample.health:SetPoint("BOTTOM", canvas, "BOTTOM", 0, 4);
     else
         local unit = addon.CreateArenaPreviewUnitFrame(canvas);
         unit:SetPoint("CENTER", canvas, "CENTER", 62, 0);
@@ -504,7 +504,7 @@ local function CreatePreviewWidget(isNameplate)
     local widget = { type = isNameplate and nameplatePreviewType or previewType, frame = frame, disabledText = disabledText, sample = sample };
     function widget:OnAcquire()
         self:SetFullWidth(true);
-        self:SetHeight(isNameplate and 200 or previewHeight);
+        self:SetHeight(isNameplate and 144 or previewHeight);
         previewWidgets[self] = true;
         RefreshPreview(self);
     end
@@ -697,11 +697,18 @@ local function GetDROptions(getConfig, isNameplate)
     if isNameplate then
         args.enabled.desc = L["Shows DR icons above enemy players in arenas. Blizzard's enemy diminishing returns setting must be enabled."];
         args.iconScale = nil;
-        args.iconSize = MakeRange(4, L["Icon size"], 12, 64, 1, 0.33);
+        args.offsetX.relWidth, args.offsetY.relWidth = 0.24, 0.24;
+        args.iconSize = MakeRange(5, L["Icon size"], 12, 64, 1, 0.29);
+        args.decimalThreshold.order = 6;
+        args.decimalThreshold.width, args.decimalThreshold.relWidth = "relative", 0.29;
+        args.iconMode.order = 7;
+        args.iconMode.width, args.iconMode.relWidth = "relative", 0.40;
         local directions = { left = L["Left"], center = L["Center"], right = L["Right"] };
         local sorting = { "left", "center", "right" };
-        args.anchor = { type = "select", order = 4.1, name = L["Anchor"], values = directions, sorting = sorting, disabled = IsDisabled };
-        args.flow = { type = "select", order = 4.2, name = L["Grow direction"], values = directions, sorting = sorting, disabled = IsDisabled };
+        args.anchor = { type = "select", order = 4, name = L["Anchor"], values = directions, sorting = sorting,
+            disabled = IsDisabled, width = "relative", relWidth = 0.24 };
+        args.flow = { type = "select", order = 4.1, name = L["Grow direction"], values = directions, sorting = sorting,
+            disabled = IsDisabled, width = "relative", relWidth = 0.24 };
     else
         args.iconScale.isPercent = true;
     end
