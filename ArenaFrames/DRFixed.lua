@@ -18,7 +18,13 @@ local function GetConfig()
 end
 
 local function GetNameplateConfig()
-    return SweepyBoop.db.profile.nameplatesEnemy.drFixed;
+    local config = SweepyBoop.db.profile.nameplatesEnemy.drFixed;
+    local legacySize = tonumber(rawget(config, "iconSize"));
+    if legacySize then
+        config.iconScale = math.max(0.5, math.min(2.5, legacySize / drIconBaseSize));
+        config.iconSize = nil;
+    end
+    return config;
 end
 
 local function IsCategoryEnabled(config, category)
@@ -31,8 +37,7 @@ end
 
 local function LayoutNameplateIcons(slot)
     local config = GetNameplateConfig();
-    local scale = config.iconSize / drIconBaseSize;
-    local step = config.iconSize + 2;
+    local step = drIconBaseSize + 2;
     local count = 0;
     for _, icon in ipairs(slot.icons) do
         if icon.key then count = count + 1 end
@@ -42,15 +47,14 @@ local function LayoutNameplateIcons(slot)
         if icon.key then
             local x;
             if config.flow == "left" then
-                x = -config.iconSize / 2 - index * step;
+                x = -drIconBaseSize / 2 - index * step;
             elseif config.flow == "right" then
-                x = config.iconSize / 2 + index * step;
+                x = drIconBaseSize / 2 + index * step;
             else
                 x = (index - (count - 1) / 2) * step;
             end
-            icon:SetScale(scale);
             icon:ClearAllPoints();
-            icon:SetPoint("BOTTOM", slot.holder, "CENTER", x / scale, 0);
+            icon:SetPoint("BOTTOM", slot.holder, "CENTER", x, 0);
             index = index + 1;
         end
     end
@@ -103,6 +107,7 @@ end
 
 local function CreateDRIcon(parent)
     local icon = CreateFrame("Frame", nil, parent, "SpellDiminishStatusTrayItemTemplate");
+    icon:SetSize(drIconBaseSize, drIconBaseSize);
     icon:Hide();
     icon.border = addon.CreateDRBorder(icon, icon.Cooldown);
     icon.ImmunityIndicator:Hide();
@@ -209,8 +214,10 @@ end
 local nameplateAnchors = { left = "TOPLEFT", center = "TOP", right = "TOPRIGHT" };
 
 local function AnchorNameplateDR(holder, anchor, config)
+    local scale = config.iconScale;
+    holder:SetScale(scale);
     holder:ClearAllPoints();
-    holder:SetPoint("CENTER", anchor, nameplateAnchors[config.anchor], config.offsetX, config.offsetY);
+    holder:SetPoint("CENTER", anchor, nameplateAnchors[config.anchor], config.offsetX / scale, config.offsetY / scale);
 end
 
 local function RefreshNameplate(nameplate, config, force)
@@ -696,9 +703,8 @@ local function GetDROptions(getConfig, isNameplate)
     };
     if isNameplate then
         args.enabled.desc = L["Shows DR icons above enemy players in arenas. Blizzard's enemy diminishing returns setting must be enabled."];
-        args.iconScale = nil;
         args.offsetX.relWidth, args.offsetY.relWidth = 0.24, 0.24;
-        args.iconSize = MakeRange(5, L["Icon size"], 12, 64, 1, 0.29);
+        args.iconScale.order, args.iconScale.relWidth = 5, 0.29;
         args.decimalThreshold.order = 6;
         args.decimalThreshold.width, args.decimalThreshold.relWidth = "relative", 0.29;
         args.iconMode.order = 7;
@@ -709,9 +715,8 @@ local function GetDROptions(getConfig, isNameplate)
             disabled = IsDisabled, width = "relative", relWidth = 0.24 };
         args.flow = { type = "select", order = 4.1, name = L["Grow direction"], values = directions, sorting = sorting,
             disabled = IsDisabled, width = "relative", relWidth = 0.24 };
-    else
-        args.iconScale.isPercent = true;
     end
+    args.iconScale.isPercent = true;
     args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
     args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 
