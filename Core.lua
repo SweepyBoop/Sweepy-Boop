@@ -122,6 +122,18 @@ local defaults = {
             filterList = {},
             debuffWhiteList = {},
             buffWhiteList = {},
+            drFixed = {
+                enabled = false,
+                offsetX = 0,
+                offsetY = 24,
+                iconSize = 24,
+                anchor = "center",
+                flow = "center",
+                decimalThreshold = 3,
+                iconMode = "blizzard",
+                spellIDs = {},
+                disabledCategories = {},
+            },
         },
         arenaFrames = {
             drFixed = {

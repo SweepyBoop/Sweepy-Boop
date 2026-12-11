@@ -423,18 +423,7 @@ addon.GetMainlineArenaFrameOptions = function(order)
                 name = addon.L["Diminishing returns"],
                 args = {
                     arenaFrames = addon.GetArenaDRFixedOptions(),
-                    nameplates = {
-                        order = 2,
-                        type = "group",
-                        name = addon.L["Nameplates"],
-                        args = {
-                            description = {
-                                type = "description",
-                                name = addon.L["No nameplate DR settings yet."],
-                                width = "full",
-                            },
-                        },
-                    },
+                    nameplates = addon.GetNameplateDROptions(),
                 },
             },
             voiceAnnouncements = {

@@ -2,15 +2,23 @@ local _, addon = ...;
 
 local enemyDRCVar = "spellDiminishPVPEnemiesEnabled";
 local slots = {};
+local nameplateDisplays = {};
+local displaysByUnit = {};
 local eventFrame;
 local generationHooked;
 local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewCategory;
+local nameplatePreviewCategory;
 local previewType = "ArenaDRFixedPreview-SweepyBoop";
+local nameplatePreviewType = "NameplateDRPreview-SweepyBoop";
 local drIconBaseSize = 26; -- SpellDiminishStatusTrayItemTemplate
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames.drFixed;
+end
+
+local function GetNameplateConfig()
+    return SweepyBoop.db.profile.nameplatesEnemy.drFixed;
 end
 
 local function IsCategoryEnabled(config, category)
@@ -21,7 +29,36 @@ local function InArenaRound()
     return C_PvP.IsMatchConsideredArena() and C_PvP.GetActiveMatchState() == Enum.PvPMatchState.Engaged;
 end
 
+local function LayoutNameplateIcons(slot)
+    local config = GetNameplateConfig();
+    local scale = config.iconSize / drIconBaseSize;
+    local step = config.iconSize + 2;
+    local count = 0;
+    for _, icon in ipairs(slot.icons) do
+        if icon.key then count = count + 1 end
+    end
+    local index = 0;
+    for _, icon in ipairs(slot.icons) do
+        if icon.key then
+            local x;
+            if config.flow == "left" then
+                x = -config.iconSize / 2 - index * step;
+            elseif config.flow == "right" then
+                x = config.iconSize / 2 + index * step;
+            else
+                x = (index - (count - 1) / 2) * step;
+            end
+            icon:SetScale(scale);
+            icon:ClearAllPoints();
+            icon:SetPoint("BOTTOM", slot.holder, "CENTER", x / scale, 0);
+            index = index + 1;
+        end
+    end
+end
+
 local function LayoutIcons(slot)
+    if slot.nameplate then return LayoutNameplateIcons(slot) end
+
     local iconScale = GetConfig().iconScale;
     local scale = iconScale;
     if slot.tray then scale = scale * slot.tray:GetEffectiveScale() / slot.holder:GetEffectiveScale() end
@@ -136,13 +173,8 @@ local function GetSourceKey(source)
     return key, category, texture;
 end
 
-local function StartTimer(slot, source)
-    if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
-
-    local config = GetConfig();
-    local key, category, texture = GetSourceKey(source);
-    if not IsCategoryEnabled(config, category) then return end
-
+local function RenderTimer(slot, timer, config)
+    local key = timer.key;
     local icon = slot.active[key];
     local isNew = not icon;
     if isNew then
@@ -150,13 +182,129 @@ local function StartTimer(slot, source)
         icon.key = key;
         slot.active[key] = icon;
     end
-    icon.category = category;
-    icon.stockTexture = texture;
+    icon.category = timer.category;
+    icon.stockTexture = timer.texture;
     StyleIcon(icon, config);
-    SetDRState(icon, source.ImmunityIndicator:IsShown());
+    SetDRState(icon, timer.immune);
     if isNew then LayoutIcons(slot) end
     icon:Show();
-    SetDRCooldown(icon, GetTime());
+    SetDRCooldown(icon, timer.startTime);
+end
+
+local function DetachNameplate(display)
+    if not display then return end
+    if display.unit then displaysByUnit[display.unit] = nil end
+    if display.source then display.source.display = nil end
+    display.unit, display.source = nil, nil;
+    ClearSlot(display);
+end
+
+local function ClearSource(slot)
+    ClearSlot(slot);
+    wipe(slot.nameplateTimers);
+    slot.timerOrder = 0;
+    DetachNameplate(slot.display);
+end
+
+local nameplateAnchors = { left = "TOPLEFT", center = "TOP", right = "TOPRIGHT" };
+
+local function AnchorNameplateDR(holder, anchor, config)
+    holder:ClearAllPoints();
+    holder:SetPoint("CENTER", anchor, nameplateAnchors[config.anchor], config.offsetX, config.offsetY);
+end
+
+local function RefreshNameplate(nameplate, config, force)
+    if addon.IsSecretValue(nameplate) or not nameplate then return end
+    local display = nameplateDisplays[nameplate];
+    if nameplate:IsForbidden() then return end
+    local frame = nameplate.UnitFrame;
+    if addon.IsSecretValue(frame) or not frame or frame:IsForbidden() then
+        DetachNameplate(display);
+        return;
+    end
+
+    local unit = frame.unit;
+    local source;
+    if not addon.IsSecretValue(unit) and unit and UnitIsPlayer(unit) and addon.UnitIsHostile(unit) then
+        source = slots[addon.GetArenaNumber(unit)];
+    end
+    if not source or not source.enabled then
+        DetachNameplate(display);
+        return;
+    end
+
+    local anchor = frame.healthBar or frame;
+    if display and display.source == source and display.unit == unit and display.anchor == anchor and not force then return end
+    if not display then
+        local holder = CreateFrame("Frame", nil, nameplate);
+        holder:SetSize(1, 1);
+        holder:SetFrameStrata("HIGH");
+        display = { nameplate = nameplate, holder = holder, icons = {}, active = {} };
+        nameplateDisplays[nameplate] = display;
+    end
+    DetachNameplate(display);
+    DetachNameplate(displaysByUnit[unit]);
+    DetachNameplate(source.display);
+    display.source, display.unit, display.anchor = source, unit, anchor;
+    source.display = display;
+    displaysByUnit[unit] = display;
+    AnchorNameplateDR(display.holder, anchor, config);
+
+    local timers, now = {}, GetTime();
+    for key, timer in pairs(source.nameplateTimers) do
+        if now >= timer.startTime + addon.DR_WINDOW_DURATION then
+            source.nameplateTimers[key] = nil;
+        elseif IsCategoryEnabled(config, timer.category) then
+            timers[#timers + 1] = timer;
+        end
+    end
+    table.sort(timers, function(a, b) return a.order < b.order end);
+    for _, timer in ipairs(timers) do RenderTimer(display, timer, config) end
+end
+
+local function RefreshNameplates(force)
+    local config = GetNameplateConfig();
+    if config.enabled and InArenaRound() and C_CVar.GetCVarBool(enemyDRCVar) then
+        local visible = {};
+        for _, nameplate in ipairs(C_NamePlate.GetNamePlates()) do
+            if not addon.IsSecretValue(nameplate) then
+                visible[nameplate] = true;
+                RefreshNameplate(nameplate, config, force);
+            end
+        end
+        for _, display in pairs(displaysByUnit) do
+            if not visible[display.nameplate] then DetachNameplate(display) end
+        end
+    else
+        for _, slot in pairs(slots) do
+            DetachNameplate(slot.display);
+            if not config.enabled then wipe(slot.nameplateTimers) end
+        end
+    end
+end
+
+local function StartTimer(slot, source)
+    if not slot.enabled or source.isEditModePreview or not InArenaRound() or not C_CVar.GetCVarBool(enemyDRCVar) then return end
+
+    local key, category, texture = GetSourceKey(source);
+    local timer = { key = key, category = category, texture = texture, startTime = GetTime(), immune = source.ImmunityIndicator:IsShown() };
+    local config = GetConfig();
+    if config.enabled and IsCategoryEnabled(config, category) then RenderTimer(slot, timer, config) end
+
+    local nameplateConfig = GetNameplateConfig();
+    if not nameplateConfig.enabled then return end
+    local timers = slot.nameplateTimers;
+    for activeKey, activeTimer in pairs(timers) do
+        if timer.startTime >= activeTimer.startTime + addon.DR_WINDOW_DURATION then timers[activeKey] = nil end
+    end
+    if timers[key] then
+        timer.order = timers[key].order;
+    else
+        slot.timerOrder = slot.timerOrder + 1;
+        timer.order = slot.timerOrder;
+    end
+    timers[key] = timer;
+    if slot.display and IsCategoryEnabled(nameplateConfig, category) then RenderTimer(slot.display, timer, nameplateConfig) end
 end
 
 local function HookTrayItems(slot)
@@ -170,8 +318,13 @@ local function HookTrayItems(slot)
             end);
             hooksecurefunc(source.ImmunityIndicator, "SetShown", function(_, immune)
                 if not slot.enabled or source.isEditModePreview then return end
-                local icon = slot.active[GetSourceKey(source)];
+                local key = GetSourceKey(source);
+                local icon = slot.active[key];
                 if icon then SetDRState(icon, immune) end
+                local timer = slot.nameplateTimers[key];
+                if timer then timer.immune = immune end
+                local displayIcon = slot.display and slot.display.active[key];
+                if displayIcon then SetDRState(displayIcon, immune) end
             end);
         end
     end
@@ -180,7 +333,7 @@ end
 local function CreateSlot(arena, tray)
     local holder = CreateFrame("Frame", nil, arena);
     holder:SetSize(1, 1);
-    local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {} };
+    local slot = { tray = tray, holder = holder, icons = {}, active = {}, hooked = {}, nameplateTimers = {}, timerOrder = 0 };
     -- Blizzard creates and shows the pooled item before UpdateState starts its first cooldown.
     -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L127-L142
     hooksecurefunc(tray, "CreateTrayItemForCategory", function()
@@ -189,16 +342,31 @@ local function CreateSlot(arena, tray)
     return slot;
 end
 
+local function SetStockHidden(slot, hidden)
+    if hidden then
+        if slot.originalAlpha == nil then slot.originalAlpha = slot.tray:GetAlpha() end
+        slot.tray:SetAlpha(0);
+    elseif slot.originalAlpha ~= nil then
+        slot.tray:SetAlpha(slot.originalAlpha);
+        slot.originalAlpha = nil;
+    end
+end
+
+local function SetArenaReplacement(slot, enabled)
+    SetStockHidden(slot, enabled);
+    if not enabled then
+        if slot.stockParent and slot.tray:GetParent() == slot.holder:GetParent() then
+            slot.tray:SetParent(slot.stockParent);
+        end
+        slot.stockParent = nil;
+    end
+end
+
 local function DisableSlot(slot)
     if not slot.enabled then return end
     slot.enabled = false;
-    if slot.stockParent and slot.tray:GetParent() == slot.holder:GetParent() then
-        slot.tray:SetParent(slot.stockParent);
-    end
-    slot.stockParent = nil;
-    slot.tray:SetAlpha(slot.originalAlpha);
-    slot.originalAlpha = nil;
-    ClearSlot(slot);
+    SetArenaReplacement(slot, false);
+    ClearSource(slot);
 end
 
 local function AnchorDR(slot, castBar, config)
@@ -227,7 +395,7 @@ local function GetPreviewTexture(categoryID, spellID)
     return C_Spell.GetSpellTexture(spellID);
 end
 
-local function GetPreviewCategories(config)
+local function GetPreviewCategories(config, preferredCategory)
     local enabled, byName = {}, {};
     local categoryEnum = Enum.SpellDiminishCategory or {};
     for _, category in ipairs(drCategories) do
@@ -238,7 +406,7 @@ local function GetPreviewCategories(config)
         end
     end
 
-    local first = byName[previewCategory or "Stun"] or byName.Stun or byName.Root or enabled[1];
+    local first = byName[preferredCategory or "Stun"] or byName.Stun or byName.Root or enabled[1];
     if not first then return {} end
     local second = byName[first[1] == "Root" and "Stun" or "Root"];
     if not second then second = enabled[1] ~= first and enabled[1] or enabled[2] end
@@ -263,10 +431,16 @@ end
 local function RefreshPreview(widget)
     if not widget.frame:IsVisible() or not SweepyBoop.db or not SpellDiminishStatusTrayItemMixin then return end
 
-    local config = GetConfig();
     local sample = widget.sample;
-    local categories = GetPreviewCategories(config);
-    AnchorDR(sample, sample.castBar, config);
+    local config, preferredCategory;
+    if sample.nameplate then
+        config, preferredCategory = GetNameplateConfig(), nameplatePreviewCategory;
+        AnchorNameplateDR(sample.holder, sample.health, config);
+    else
+        config, preferredCategory = GetConfig(), previewCategory;
+        AnchorDR(sample, sample.castBar, config);
+    end
+    local categories = GetPreviewCategories(config, preferredCategory);
     sample.canvas:SetAlpha(config.enabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.enabled);
     StopPreview(widget, #categories + 1);
@@ -295,7 +469,7 @@ local function RefreshPreview(widget)
     LayoutIcons(sample);
 end
 
-local function CreatePreviewWidget()
+local function CreatePreviewWidget(isNameplate)
     local frame = CreateFrame("Frame", nil, UIParent);
     frame:Hide();
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
@@ -312,20 +486,25 @@ local function CreatePreviewWidget()
     background:SetAllPoints();
     background:SetColorTexture(0.08, 0.08, 0.1, 0.85);
 
-    local unit = addon.CreateArenaPreviewUnitFrame(canvas);
-    unit:SetPoint("CENTER", canvas, "CENTER", 62, 0);
-    local castBar = CreateFrame("Frame", nil, canvas);
-    castBar:SetSize(1, 1);
-    -- Stock places the cast bar 5 px left of the 34 px CC icon, which is 3 px left of the unit frame.
-    castBar:SetPoint("TOPRIGHT", unit, "LEFT", -42, -5);
-
     local holder = CreateFrame("Frame", nil, canvas);
     holder:SetSize(1, 1);
-    local widget = { type = previewType, frame = frame, disabledText = disabledText,
-        sample = { canvas = canvas, castBar = castBar, holder = holder, icons = {} } };
+    local sample = { canvas = canvas, holder = holder, icons = {}, nameplate = isNameplate };
+    if isNameplate then
+        sample.health = addon.CreateNameplatePreviewHealthBar(canvas);
+        sample.health:SetPoint("CENTER", canvas, "CENTER", 0, -22);
+    else
+        local unit = addon.CreateArenaPreviewUnitFrame(canvas);
+        unit:SetPoint("CENTER", canvas, "CENTER", 62, 0);
+        sample.castBar = CreateFrame("Frame", nil, canvas);
+        sample.castBar:SetSize(1, 1);
+        -- Stock places the cast bar 5 px left of the 34 px CC icon, which is 3 px left of the unit frame.
+        sample.castBar:SetPoint("TOPRIGHT", unit, "LEFT", -42, -5);
+    end
+
+    local widget = { type = isNameplate and nameplatePreviewType or previewType, frame = frame, disabledText = disabledText, sample = sample };
     function widget:OnAcquire()
         self:SetFullWidth(true);
-        self:SetHeight(previewHeight);
+        self:SetHeight(isNameplate and 200 or previewHeight);
         previewWidgets[self] = true;
         RefreshPreview(self);
     end
@@ -342,19 +521,26 @@ local function CreatePreviewWidget()
     return LibStub("AceGUI-3.0"):RegisterAsWidget(widget);
 end
 
-LibStub("AceGUI-3.0"):RegisterWidgetType(previewType, CreatePreviewWidget, 1);
+local AceGUI = LibStub("AceGUI-3.0");
+AceGUI:RegisterWidgetType(previewType, function() return CreatePreviewWidget(false) end, 1);
+AceGUI:RegisterWidgetType(nameplatePreviewType, function() return CreatePreviewWidget(true) end, 1);
 
 function SweepyBoop:RefreshArenaDRFixed()
     for widget in pairs(previewWidgets) do RefreshPreview(widget) end
 
     local arena = CompactArenaFrame;
-    if not arena or not arena.memberUnitFrames then return end
+    if not arena or not arena.memberUnitFrames then
+        RefreshNameplates(true);
+        return;
+    end
     if InCombatLockdown() then
         if eventFrame then eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED") end
+        RefreshNameplates(true);
         return;
     end
 
     local config = GetConfig();
+    local track = config.enabled or GetNameplateConfig().enabled;
     for index, member in ipairs(arena.memberUnitFrames) do
         local tray = member.SpellDiminishStatusTray;
         local slot = slots[index];
@@ -363,39 +549,41 @@ function SweepyBoop:RefreshArenaDRFixed()
             slots[index] = nil;
             slot = nil;
         end
-        if config.enabled and tray and tray.CreateTrayItemForCategory and member.CastingBarFrame then
+        if track and tray and tray.CreateTrayItemForCategory then
             if not slot then
                 slot = CreateSlot(arena, tray);
                 slots[index] = slot;
             end
             if not slot.enabled then
-                slot.originalAlpha = tray:GetAlpha();
                 slot.enabled = true;
                 HookTrayItems(slot);
             end
-            -- The member hides when its opponent becomes unseen. Tray OnHide unregisters DR updates and clears its pool.
-            -- Keep the tray under the arena root instead, and hide only its visuals with alpha.
-            -- https://github.com/Gethe/wow-ui-source/blob/440c243e0/Interface/AddOns/Blizzard_SpellDiminishUI/Blizzard_SpellDiminishUITemplates.lua#L47-L62
-            tray:SetAlpha(0);
-            if tray:GetParent() == member then
-                slot.stockParent = member;
-                tray:SetParent(arena);
-            end
-            AnchorDR(slot, nil, config);
-            for _, icon in ipairs(slot.icons) do
-                if icon.key then
-                    if IsCategoryEnabled(config, icon.category) then
-                        StyleIcon(icon, config);
-                    else
-                        ReleaseIcon(slot, icon);
+            SetArenaReplacement(slot, config.enabled);
+            if config.enabled then
+                -- Keep the tray subscribed when its opponent becomes unseen.
+                if tray:GetParent() == member then
+                    slot.stockParent = member;
+                    tray:SetParent(arena);
+                end
+                AnchorDR(slot, nil, config);
+                for _, icon in ipairs(slot.icons) do
+                    if icon.key then
+                        if IsCategoryEnabled(config, icon.category) then
+                            StyleIcon(icon, config);
+                        else
+                            ReleaseIcon(slot, icon);
+                        end
                     end
                 end
+                LayoutIcons(slot);
+            else
+                ClearSlot(slot);
             end
-            LayoutIcons(slot);
         elseif slot then
             DisableSlot(slot);
         end
     end
+    RefreshNameplates(true);
 end
 
 local function Refresh()
@@ -411,15 +599,16 @@ local function HookArenaGeneration()
 end
 
 local function ClearAllSlots()
-    for _, slot in pairs(slots) do ClearSlot(slot) end
+    for _, slot in pairs(slots) do ClearSource(slot) end
 end
 
 function SweepyBoop:SetupArenaDRFixed()
     if eventFrame then return end
 
     eventFrame = CreateFrame("Frame");
-    for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD",
-        "PVP_MATCH_STATE_CHANGED", "PVP_MATCH_COMPLETE", "ARENA_OPPONENT_UPDATE" }) do
+    for _, event in ipairs({ "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "PVP_MATCH_STATE_CHANGED", "PVP_MATCH_COMPLETE",
+        "ARENA_OPPONENT_UPDATE", "ARENA_PREP_OPPONENT_SPECIALIZATIONS", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED",
+        "UNIT_NAME_UPDATE", "UNIT_FACTION" }) do
         eventFrame:RegisterEvent(event);
     end
     eventFrame:SetScript("OnEvent", function(_, event, unit, reason)
@@ -432,32 +621,57 @@ function SweepyBoop:SetupArenaDRFixed()
         elseif event == "PLAYER_ENTERING_WORLD" then
             ClearAllSlots();
             Refresh();
-        elseif event == "ARENA_OPPONENT_UPDATE" then
-            if reason ~= "cleared" then return end
-            for index, slot in pairs(slots) do
-                if unit == "arena" .. index then
-                    ClearSlot(slot);
-                    break;
-                end
+        elseif event == "NAME_PLATE_UNIT_REMOVED" then
+            DetachNameplate(displaysByUnit[unit]);
+        elseif event == "NAME_PLATE_UNIT_ADDED" then
+            DetachNameplate(displaysByUnit[unit]);
+            local config = GetNameplateConfig();
+            if config.enabled and InArenaRound() and C_CVar.GetCVarBool(enemyDRCVar) then
+                RefreshNameplate(C_NamePlate.GetNamePlateForUnit(unit), config);
             end
-        elseif event == "PVP_MATCH_COMPLETE" or not InArenaRound() then
+        elseif event == "ARENA_OPPONENT_UPDATE" then
+            if reason == "cleared" then
+                for index, slot in pairs(slots) do
+                    if unit == "arena" .. index then ClearSource(slot); break end
+                end
+            else
+                RefreshNameplates();
+            end
+        elseif event == "UNIT_NAME_UPDATE" or event == "UNIT_FACTION" then
+            if not addon.IsSecretValue(unit) and unit and ( unit:match("^arena%d+$") or unit:match("^nameplate%d+$") ) then
+                RefreshNameplates();
+            end
+        elseif event == "PVP_MATCH_COMPLETE" or event == "ARENA_PREP_OPPONENT_SPECIALIZATIONS" or not InArenaRound() then
             ClearAllSlots();
+        else
+            RefreshNameplates();
         end
     end);
     CVarCallbackRegistry:RegisterCallback(enemyDRCVar, function()
-        if not C_CVar.GetCVarBool(enemyDRCVar) then ClearAllSlots() end
+        if C_CVar.GetCVarBool(enemyDRCVar) then
+            RefreshNameplates();
+        else
+            ClearAllSlots();
+        end
     end, eventFrame);
     HookArenaGeneration();
     Refresh();
 end
 
-function addon.GetArenaDRFixedOptions()
+local function GetDROptions(getConfig, isNameplate)
+    local function SetPreviewCategory(category)
+        if isNameplate then
+            nameplatePreviewCategory = category;
+        else
+            previewCategory = category;
+        end
+    end
     local function SetOption(info, value)
-        GetConfig()[info[#info]] = value;
+        getConfig()[info[#info]] = value;
         Refresh();
     end
     local function IsDisabled()
-        return not GetConfig().enabled;
+        return not getConfig().enabled;
     end
     local function MakeRange(order, name, min, max, step, relWidth)
         return { type = "range", order = order, name = name, min = min, max = max, step = step, disabled = IsDisabled,
@@ -465,7 +679,8 @@ function addon.GetArenaDRFixedOptions()
     end
     local L = addon.L;
     local args = {
-        preview = { type = "description", order = 0, name = L["Preview"], width = "full", dialogControl = previewType },
+        preview = { type = "description", order = 0, name = L["Preview"], width = "full",
+            dialogControl = isNameplate and nameplatePreviewType or previewType },
         enabled = {
             type = "toggle", order = 1, name = L["Enabled"], width = "full",
             desc = L["Replaces Blizzard's arena DR icons with countdowns that stay visible through stealth. Blizzard's enemy diminishing returns setting must be enabled."],
@@ -479,7 +694,17 @@ function addon.GetArenaDRFixedOptions()
             values = { blizzard = L["Blizzard category icon"], static = L["Custom spell icons"] },
         },
     };
-    args.iconScale.isPercent = true;
+    if isNameplate then
+        args.enabled.desc = L["Shows DR icons above enemy players in arenas. Blizzard's enemy diminishing returns setting must be enabled."];
+        args.iconScale = nil;
+        args.iconSize = MakeRange(4, L["Icon size"], 12, 64, 1, 0.33);
+        local directions = { left = L["Left"], center = L["Center"], right = L["Right"] };
+        local sorting = { "left", "center", "right" };
+        args.anchor = { type = "select", order = 4.1, name = L["Anchor"], values = directions, sorting = sorting, disabled = IsDisabled };
+        args.flow = { type = "select", order = 4.2, name = L["Grow direction"], values = directions, sorting = sorting, disabled = IsDisabled };
+    else
+        args.iconScale.isPercent = true;
+    end
     args.decimalThreshold.desc = L["Set to 0 for whole seconds only."];
     args.iconMode.desc = L["Blizzard's arena DR updates provide a category, not the last spell that triggered it."];
 
@@ -492,18 +717,18 @@ function addon.GetArenaDRFixedOptions()
             local key = tostring(value);
             categoryToggles[key] = {
                 type = "toggle", order = order, name = label,
-                get = function() return IsCategoryEnabled(GetConfig(), value) end,
+                get = function() return IsCategoryEnabled(getConfig(), value) end,
                 set = function(_, enabled)
-                    GetConfig().disabledCategories[key] = not enabled;
-                    if enabled then previewCategory = categoryName end
+                    getConfig().disabledCategories[key] = not enabled;
+                    if enabled then SetPreviewCategory(categoryName) end
                     Refresh();
                 end,
             };
             args["spell" .. key] = {
                 type = "input", order = 10 + order, name = L["%s spell ID"]:format(label),
                 desc = L["Leave blank to use Blizzard's category icon."], disabled = IsDisabled,
-                hidden = function() return GetConfig().iconMode ~= "static" end,
-                get = function() return tostring(GetConfig().spellIDs[key] or "") end,
+                hidden = function() return getConfig().iconMode ~= "static" end,
+                get = function() return tostring(getConfig().spellIDs[key] or "") end,
                 validate = function(_, text)
                     if text:match("^%s*$") then return true end
                     local spellID = tonumber(text:match("^%s*(%d+)%s*$"));
@@ -511,8 +736,8 @@ function addon.GetArenaDRFixedOptions()
                         or L["Enter a valid spell ID, or leave blank to use Blizzard's icon."];
                 end,
                 set = function(_, text)
-                    GetConfig().spellIDs[key] = tonumber(text);
-                    previewCategory = categoryName;
+                    getConfig().spellIDs[key] = tonumber(text);
+                    SetPreviewCategory(categoryName);
                     Refresh();
                 end,
             };
@@ -526,8 +751,16 @@ function addon.GetArenaDRFixedOptions()
     end
 
     return {
-        type = "group", order = 1, name = L["Arena frames"], args = args,
-        get = function(info) return GetConfig()[info[#info]] end,
+        type = "group", order = isNameplate and 2 or 1, name = L[isNameplate and "Nameplates" or "Arena frames"], args = args,
+        get = function(info) return getConfig()[info[#info]] end,
         set = SetOption,
     };
+end
+
+function addon.GetArenaDRFixedOptions()
+    return GetDROptions(GetConfig, false);
+end
+
+function addon.GetNameplateDROptions()
+    return GetDROptions(GetNameplateConfig, true);
 end
