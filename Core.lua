@@ -362,9 +362,9 @@ if addon.internal then -- Set default for internal version
     defaults.profile.arenaFrames.arenaCooldownOffsetXSecondary = 35;
     defaults.profile.arenaFrames.arenaCooldownOffsetYSecondary = -25;
     defaults.profile.arenaFrames.arenaOffensiveIconsEnabled = true;
+    defaults.profile.arenaFrames.drFixed.enabled = true;
     local categoryEnum = Enum.SpellDiminishCategory or {};
     for _, dr in ipairs({ defaults.profile.arenaFrames.drFixed, defaults.profile.nameplatesEnemy.drFixed }) do
-        dr.enabled = true;
         dr.iconScale = 1.25;
         for _, name in ipairs({ "Taunt", "AoEKnockback", "Silence", "Disarm" }) do
             local category = categoryEnum[name];
