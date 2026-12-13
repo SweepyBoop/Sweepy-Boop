@@ -1,0 +1,235 @@
+VER 3 00000000000000ED "1" "134400"
+#showtooltip [spec:2] Adaptive Swarm; Wild Growth 
+/stopcasting
+/cast [help] Lifebloom; Moonfire
+END
+VER 3 00000000000000F6 "2" "134400"
+#showtooltip [spec:2] Rake; Wild Growth
+/cast [help] Regrowth; [stance:1] Strength of the Wild; [stance:2] Rake; [stance:0/3/4/5] Wrath
+END
+VER 3 00000000000000F7 "3" "134400"
+#showtooltip [stance:1] Mangle; [spec:2] Brutal Slash; Rejuvenation
+/cast [help] Rejuvenation; [stance:1] Mangle; [stance:2] shred; Sunfire
+END
+VER 3 0000000000000154 "3a" "134400"
+#showtooltip
+/cast [stance:1/2] Swipe
+END
+VER 3 0000000000000141 "4" "134400"
+#showtooltip [spec:1] Starfire; [spec:2] Tiger's Fury; [spec:4] Heart of the Wild
+/cast [help] Cenarion Ward; [stance:2] Rip; Starfire
+END
+VER 3 00000000000000E6 "5" "134400"
+#showtooltip [spec:4][help] Swiftmend; [stance:1] Growl; [stance:2] Ferocious Bite; [stance:0/3/4/5] Starsurge
+/cast [help] Swiftmend; [stance:1] Growl; [stance:2] Ferocious Bite; [stance:0/3/4/5] Starsurge
+END
+VER 3 0000000000000183 "6" "134400"
+#showtooltip Starsurge
+/use [nostance][stance:1/2/3/5] Moonkin Form
+END
+VER 3 0000000000000153 "Bash" "134400"
+#showtooltip
+/cast [known: Incapacitating Roar] Incapacitating Roar; Mighty Bash
+END
+VER 3 000000000000014C "Bear" "134400"
+#showtooltip Frenzied Regeneration
+/use [nostance][stance:2/3/4/5] !Bear Form(Shapeshift)
+/cast [mod:shift] Heart of the Wild
+END
+VER 3 000000000000014B "Buff" "INV_MISC_QUESTIONMARK"
+#showtooltip
+/cast [@player] Mark of the Wild
+/cast [@player] Power Word: Fortitude
+END
+VER 3 00000000000000F1 "CancelForm" "INV_MISC_QUESTIONMARK"
+#showtooltip Regrowth
+/cancelform [stance:1/2/3][known:Moonkin Form, stance:4]
+/stopcasting
+END
+VER 3 0000000000000148 "CandyMacro" "INV_MISC_QUESTIONMARK"
+#showtooltip Healthstone
+/use Healthstone
+END
+VER 3 00000000000000EE "Cat" "INV_MISC_QUESTIONMARK"
+#showtooltip Prowl
+/use [nostance][stance:1/3/4/5] !Cat Form(Shapeshift)
+END
+VER 3 00000000000000EF "Clone" "INV_MISC_QUESTIONMARK"
+#showtooltip
+/cast Cyclone
+/cast Mind Control
+END
+VER 3 000000000000018D "CS1" "134400"
+#showtooltip
+/cast [@arena1] Skull Bash
+END
+VER 3 000000000000018E "CS2" "134400"
+#showtooltip
+/cast [@arena2] Skull Bash
+END
+VER 3 000000000000018F "CS3" "134400"
+#showtooltip
+/cast [@arena3] Skull Bash
+END
+VER 3 0000000000000163 "Dispel" "134400"
+#showtooltip [spec:4] Nature's Cure; Remove Corruption
+/cast [noharm,dead] Revive; [help,spec:4] Nature's Cure; [help] Remove Corruption; Entangling Roots
+END
+VER 3 000000000000012C "DrinkMacro" "INV_MISC_QUESTIONMARK"
+#showtooltip
+/use Conjured Mana Bun
+#/use Springrunner Sparkling
+/cast !Prowl
+END
+VER 3 0000000000000190 "Fly" "134400"
+#showtooltip
+/stopmacro [@mouseover, noexists][@mouseover, harm]
+/cancelform [stance:1/2/3][known:Moonkin Form, stance:4]
+/cast [@mouseover] Wild Charge
+END
+VER 3 0000000000000186 "Hibernate" "134400"
+#showtooltip
+/cast Hibernate
+END
+VER 3 0000000000000192 "HotW Bear" "134400"
+#showtooltip Ironbark
+END
+VER 3 0000000000000193 "HotW Cat" "134400"
+#showtooltip Heart of the Wild
+/use [nostance][stance:1/3/4/5] !Cat Form(Shapeshift)
+/cast [stance:2] Wild Charge
+/cast [stance:2] Heart of the Wild
+END
+VER 3 00000000000000E9 "Kick" "INV_MISC_QUESTIONMARK"
+#showtooltip Skull Bash
+/stopcasting
+/cast [help,spec:4] Ironbark; [harm] Skull Bash
+END
+VER 3 0000000000000191 "Leap1" "134400"
+#showtooltip
+/cancelform [stance:1/2/3][known:Moonkin Form, stance:4]
+/cast [@party1] Wild Charge
+/cast [@party1] Leap of Faith
+END
+VER 3 0000000000000112 "Leap2" "INV_MISC_QUESTIONMARK"
+#showtooltip
+/cancelform [stance:1/2/3][known:Moonkin Form, stance:4]
+/cast [@party2] Wild Charge
+/cast [@party2] Leap of Faith
+END
+VER 3 0000000000000155 "Maim" "134400"
+#showtooltip [known:Maim] Maim; Mighty Bash
+/cast [help] Invigorate; Maim
+END
+VER 3 0000000000000158 "Mana" "136048"
+#showtooltip [known: Innervate] Innervate;
+/cast [@player] Innervate
+/cast Feral Frenzy
+END
+VER 3 000000000000014E "Meld" "INV_MISC_QUESTIONMARK"
+#showtooltip Shadowmeld
+/cast [combat] Shadowmeld
+/cast !Prowl
+END
+VER 3 0000000000000188 "Mount" "134400"
+#show [outdoors]Snowstorm;[indoors]8
+/stopmacro [indoors]
+/dismount [noflying,mounted]
+/stopmacro [flying,mounted]
+/dismount [mounted]
+/run C_MountJournal.SummonByID(0)
+/use Magic Broom
+END
+VER 3 000000000000018A "NS" "134400"
+#showtooltip [known: Mass Blooming] Mass Blooming; Nature's Swiftness
+/cast Nature's Swiftness
+END
+VER 3 000000000000018C "NS Tree" "134400"
+#showtooltip Nature's Swiftness
+/castsequence reset=1 Nature's Swiftness, Ancient of Lore, Ancient of Lore
+END
+VER 3 0000000000000187 "Overgrowth" "134400"
+#showtooltip
+/cast Overgrowth
+END
+VER 3 0000000000000089 "P1" "INV_MISC_QUESTIONMARK"
+#showtooltip 13
+/target [nomod] party1
+/target [mod:shift] party2pet
+/target [mod:shift] party1pet
+END
+VER 3 000000000000008A "P2" "INV_MISC_QUESTIONMARK"
+#showtooltip 14
+/target [nomod] party2
+/target [mod:shift] party1pet
+/target [mod:shift] party2pet
+END
+VER 3 0000000000000159 "Prowl" "134400"
+#showtooltip
+/cast !Prowl
+END
+VER 3 00000000000000F4 "Renewal" "134400"
+#showtooltip Frenzied Regeneration
+/use [nostance][stance:2/3/4/5] !Bear Form(Shapeshift)
+/cast Frenzied Regeneration
+END
+VER 3 0000000000000194 "SBM Cyclone" "136022"
+#showtooltip
+/cast [@focus] Cyclone
+END
+VER 3 000000000000018B "se" "134400"
+#showtooltip [known:Primal Wrath, stance:2] Primal Wrath; Thrash
+/cast Survival Instincts
+END
+VER 3 0000000000000142 "Self" "INV_MISC_QUESTIONMARK"
+#showtooltip
+/cast [@player, spec:4] Nature's Cure; [@player] Remove Corruption
+END
+VER 3 0000000000000195 "Taunt" "134400"
+#showtooltip Growl
+/use [nostance][stance:2/3/4/5] !Bear Form(Shapeshift)
+/cast [@arenapet1] Growl
+/cast [@arenapet2] Growl
+/cast [@arenapet3] Growl
+END
+VER 3 0000000000000050 "TB" "INV_MISC_QUESTIONMARK"
+#showtooltip
+// 13 is top, 14 is bottom trinket
+/use 14
+END
+VER 3 00000000000000E4 "Thorns" "INV_MISC_QUESTIONMARK"
+#showtooltip [known:Thorns] Thorns; [known:Ursol's Vortex] Ursol's Vortex; Mass Entanglement
+END
+VER 3 00000000000000EB "Thrash" "134400"
+#showtooltip Survival Instincts
+/cast [known:Primal Wrath, stance:2] Primal Wrath; Thrash
+END
+VER 3 0000000000000196 "Tranq" "134400"
+#showtooltip
+/cast Tranquility
+END
+VER 3 00000000000000F8 "Travel" "INV_MISC_QUESTIONMARK"
+#showtooltip Travel Form
+/use [nostance][stance:1/2/4/5] Travel Form(Shapeshift)
+END
+VER 3 0000000000000150 "Tree of Life" "236157"
+#showtooltip
+/cast [known:Incarnation: Tree of Life] !Incarnation: Tree of Life; Convoke the Spirits
+END
+VER 3 0000000000000057 "TT" "INV_MISC_QUESTIONMARK"
+#showtooltip
+// 13 is top, 14 is bottom trinket
+/use 13
+END
+VER 3 0000000000000184 "Typhoon" "134400"
+#showtooltip [known:Typhoon] Typhoon
+/cast Typhoon
+END
+VER 3 0000000000000185 "vendor" "134400"
+#showtooltip
+/cast [mod:shift] Trader's Gilded Brutosaur; Grizzly Hills Packmaster
+END
+VER 3 000000000000015A "Vortex" "134400"
+#showtooltip [known:Ursol's Vortex] Ursol's Vortex; Mass Entanglement
+/cast [known:Mass Entanglement] Mass Entanglement; Ursol's Vortex
+END
