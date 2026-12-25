@@ -79,6 +79,7 @@ ArenaFrames\Options.lua
 
 RaidFrames\BuffHelper.lua
 RaidFrames\DebuffIcons.lua
+RaidFrames\BuffCategories.lua
 RaidFrames\BuffBars.lua
 RaidFrames\AggroHighlightConstants.lua
 RaidFrames\AggroMarkerRenderer.lua

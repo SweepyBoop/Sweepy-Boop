@@ -1,0 +1,69 @@
+local _, addon = ...;
+
+local external = {
+    [102342] = true, -- Ironbark
+    [357170] = true, -- Time Dilation
+    [378441] = true, -- Time Stop
+    [53480] = true, -- Roar of Sacrifice
+    [116849] = true, -- Life Cocoon
+    [1022] = true, -- Blessing of Protection
+    [204018] = true, -- Blessing of Spellwarding
+    [6940] = true, -- Blessing of Sacrifice
+    [199448] = true, -- Ultimate Sacrifice
+    [210256] = true, -- Blessing of Sanctuary
+    [33206] = true, -- Pain Suppression
+    [47788] = true, -- Guardian Spirit
+    [197268] = true, -- Ray of Hope
+    [147833] = true, -- Intervene
+};
+local defensive = {
+    [49039] = true, -- Lichborne
+    [196555] = true, -- Netherwalk
+    [374348] = true, -- Renewing Blaze
+    [414658] = true, -- Ice Cold
+    [122783] = true, -- Diffuse Magic
+    [122278] = true, -- Dampen Harm
+    [498] = true, -- Divine Protection
+    [403876] = true, -- Divine Protection (Retribution)
+    [184662] = true, -- Shield of Vengeance
+    [86659] = true, -- Guardian of Ancient Kings
+    [19236] = true, -- Desperate Prayer
+    [409293] = true, -- Burrow
+    [212295] = true, -- Nether Ward
+    [23920] = true, -- Spell Reflection
+    [871] = true, -- Shield Wall
+};
+local offensive = {
+    [207289] = true, -- Unholy Assault
+    [162264] = true, -- Metamorphosis (Havoc)
+    [5217] = true, -- Tiger's Fury
+    [360952] = true, -- Coordinated Assault
+    [198144] = true, -- Ice Form
+    [137639] = true, -- Storm, Earth, and Fire
+    [231895] = true, -- Crusade
+    [391109] = true, -- Dark Ascension
+    [212283] = true, -- Symbols of Death
+    [384352] = true, -- Doom Winds
+};
+
+-- Share the aura catalog, not the user's voice settings. Externals take precedence.
+for _, entry in ipairs(addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUTS) do
+    for _, id in ipairs(entry.spellIDs) do
+        if entry.category == "defensive" then
+            defensive[id] = true;
+        elseif entry.category == "offensive" then
+            offensive[id] = true;
+        end
+    end
+end
+for id in pairs(external) do
+    defensive[id] = nil;
+    offensive[id] = nil;
+end
+for id in pairs(defensive) do offensive[id] = nil; end
+
+addon.RaidBuffCategories = {
+    { key = "Defensive", name = "Defensive", spellIDs = defensive },
+    { key = "External", name = "External Defensive", spellIDs = external },
+    { key = "Offensive", name = "Offensive", spellIDs = offensive },
+};

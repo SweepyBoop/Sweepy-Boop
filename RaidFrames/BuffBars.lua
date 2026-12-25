@@ -22,13 +22,7 @@ local function CenterIconSize(frame)
     return 22 * math.min(width / 72, height / 36);
 end
 
-local categories = {
-    { key = "Defensive", name = "Defensive", filter = "HELPFUL|BIG_DEFENSIVE" },
-    { key = "External", name = "External Defensive", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE" },
-    { key = "Offensive", name = "Offensive", filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE" },
-};
-addon.RaidBuffCategories = categories;
-
+local categories = addon.RaidBuffCategories;
 local flow = AnchorUtil.FlowDirection;
 
 local function GetColor(key)
@@ -40,8 +34,11 @@ function addon.CreateRaidBuffVisual(button, key)
     cooldown:SetHideCountdownNumbers(true);
     cooldown.noCooldownCount = true;
     backing:ClearAllPoints();
-    backing:SetPoint("TOPLEFT", button, "TOPLEFT", -edge, edge);
-    backing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", edge, -edge);
+    backing:SetPoint("TOPLEFT", shadow, "TOPLEFT", 1, -1);
+    backing:SetPoint("BOTTOMRIGHT", shadow, "BOTTOMRIGHT", -1, 1);
+    backing:SetTexture(shadowTexture);
+    backing:SetTexCoord(unpack(alertStyle.SHADOW_TEX_COORDS));
+    backing:SetVertexColor(0, 0, 0, 1);
 
     local glow = addon.CreateRaidAuraHighlightTexture(
         button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", alertStyle.HIGHLIGHT_GLOW_ALPHA
@@ -83,7 +80,8 @@ local function CreateBar(frame)
     local borders = {};
     for index, category in ipairs(categories) do
         local key = category.key;
-        container:AddAuraGroup(key, category.filter, {
+        container:AddAuraGroup(key, "HELPFUL", {
+            candidateFilters = { includeSpellIDs = category.spellIDs },
             maxFrameCount = 1,
             sortMethod = AuraContainerSortMethod.Default,
             sortDirection = AuraContainerSortDirection.Normal,
