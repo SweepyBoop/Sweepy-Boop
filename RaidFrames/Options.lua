@@ -343,7 +343,7 @@ local function BuildBuffBarOptions()
     };
     for i = 1, 3 do
         local prefix = "buffBar" .. i;
-        local order = i * 10;
+        local order = i * 20;
         local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"]; end
         args[prefix .. "Header"] = { order = order, type = "header", name = "Bar " .. i };
         args[prefix .. "Enabled"] = { order = order + 1, type = "toggle", name = "Enabled", width = 0.65 };
@@ -355,26 +355,40 @@ local function BuildBuffBarOptions()
             };
         end
         args[prefix .. "Break"] = { order = order + 5, type = "description", name = "", width = "full" };
-        args[prefix .. "Anchor"] = {
-            order = order + 6, type = "select", name = "Anchor", values = anchors,
-            width = 0.9, disabled = Disabled, desc = "Point on the raid frame where the bar starts.",
+        args[prefix .. "MaxIcons"] = {
+            order = order + 6, type = "range", name = "Max icons per category",
+            min = 1, max = 3, step = 1, width = 1.2, disabled = Disabled,
         };
-        args[prefix .. "Direction"] = {
-            order = order + 7, type = "select", name = "Grow Direction", width = 0.85, disabled = Disabled,
-            values = {
-                LEFT = "Left", RIGHT = "Right", UP = "Up", DOWN = "Down",
-                CENTER_HORIZONTAL = "CENTER_HORIZONTAL",
-            },
+        args[prefix .. "Spacing"] = {
+            order = order + 7, type = "range", name = "Icon spacing",
+            min = 0, max = 8, step = 1, width = 0.9, disabled = Disabled,
         };
         args[prefix .. "Scale"] = {
-            order = order + 7.5, type = "range", name = "Icon Scale", isPercent = true,
-            min = 0.5, max = 2.5, step = 0.05, width = 0.75, disabled = Disabled,
+            order = order + 8, type = "range", name = "Icon Scale", isPercent = true,
+            min = 0.5, max = 2.5, step = 0.05, width = 0.9, disabled = Disabled,
             desc = "Scale all icons on this bar together. Offsets stay fixed.",
+        };
+        args[prefix .. "FlowBreak"] = { order = order + 9, type = "description", name = "", width = "full" };
+        args[prefix .. "Direction"] = {
+            order = order + 10, type = "select", name = "Grow Direction", width = 1.2, disabled = Disabled,
+            values = { LEFT = "Left", CENTER_HORIZONTAL = "Center", RIGHT = "Right" },
+        };
+        args[prefix .. "Columns"] = {
+            order = order + 11, type = "range", name = "Columns",
+            min = 1, max = 9, step = 1, width = 0.9, disabled = Disabled,
+        };
+        args[prefix .. "GrowUpward"] = {
+            order = order + 12, type = "toggle", name = "Grow upward", width = 1, disabled = Disabled,
+        };
+        args[prefix .. "AnchorBreak"] = { order = order + 13, type = "description", name = "", width = "full" };
+        args[prefix .. "Anchor"] = {
+            order = order + 14, type = "select", name = "Anchor", values = anchors,
+            width = 1.2, disabled = Disabled, desc = "Point on the raid frame where the bar starts.",
         };
         for index, axis in ipairs({ "X", "Y" }) do
             args[prefix .. "Offset" .. axis] = {
-                order = order + 7 + index, type = "range", name = "Offset " .. axis,
-                min = -80, max = 80, step = 1, width = 0.75, disabled = Disabled,
+                order = order + 14 + index, type = "range", name = "Offset " .. axis,
+                min = -80, max = 80, step = 1, width = 0.9, disabled = Disabled,
             };
         end
     end

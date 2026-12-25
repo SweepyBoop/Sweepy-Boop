@@ -5,20 +5,36 @@ local AceGUI = LibStub and LibStub("AceGUI-3.0", true);
 if not AceGUI or ( AceGUI:GetWidgetVersion(Type) or 0 ) >= Version then return end
 
 local widgets = setmetatable({}, { __mode = "k" });
-local spells = { Defensive = 22812, External = 33206, Offensive = 31884 };
+local spells = {
+    Defensive = { 22812, 642, 871 },
+    External = { 33206, 102342, 6940 },
+    Offensive = { 31884, 1719, 19574 },
+};
 local height = 156;
 
 local function CreateBar(sample)
     local root = CreateFrame("Frame", nil, sample);
     root:SetSize(1, 1);
+    root.container = CreateFrame("Frame", nil, root);
+    root.layout = AnchorUtil.CreateFlowLayout();
     root.icons = {};
-    for _, category in ipairs(addon.RaidBuffCategories) do
-        local icon = CreateFrame("Frame", nil, root);
-        icon.texture, icon.cooldown, icon.glow, icon.border = addon.CreateRaidBuffVisual(icon, category.key);
-        icon.texture:SetTexture(addon.GetSpellTexture(spells[category.key]));
-        root.icons[category.key] = icon;
-    end
     return root;
+end
+
+local function GetIcon(root, key, index)
+    root.icons[key] = root.icons[key] or {};
+    local icon = root.icons[key][index];
+    if not icon then
+        icon = CreateFrame("Frame", nil, root.container);
+        icon.texture, icon.cooldown, icon.glow, icon.border = addon.CreateRaidBuffVisual(icon, key);
+        icon.texture:SetTexture(addon.GetSpellTexture(spells[key][index]));
+        root.icons[key][index] = icon;
+    end
+    local color = SweepyBoop.db.profile.raidFrames["buffBorder" .. key];
+    icon.glow:SetVertexColor(unpack(color));
+    icon.border:SetVertexColor(unpack(color));
+    icon:Show();
+    return icon;
 end
 
 local function Refresh(self)
@@ -28,36 +44,32 @@ local function Refresh(self)
     local anyVisible = false;
     for i, root in ipairs(self.bars) do
         local prefix = "buffBar" .. i;
-        local direction, step = addon.PositionRaidBuffBar(self.sample, root, config, prefix);
-        local vertical = direction[1] == AnchorUtil.FlowLayoutAxis.Vertical;
-        local count = 0;
-        if config[prefix .. "Enabled"] then
-            for _, category in ipairs(addon.RaidBuffCategories) do
-                if config[prefix .. category.key] then count = count + 1; end
-            end
-        end
-        local position = direction.centered and -(count - 1) / 2 or 0;
+        local layout = addon.PositionRaidBuffBar(self.sample, root, root.container, config, prefix);
+        local elements = {};
         for _, category in ipairs(addon.RaidBuffCategories) do
             local key = category.key;
-            local icon = root.icons[key];
-            local visible = config[prefix .. "Enabled"] and config[prefix .. key];
-            icon:SetShown(visible);
-            if visible then
-                local color = config["buffBorder" .. key];
-                icon.glow:SetVertexColor(unpack(color));
-                icon.border:SetVertexColor(unpack(color));
-                icon:ClearAllPoints();
-                icon:SetPoint(direction.centered and "CENTER" or direction[2], root, "CENTER",
-                    vertical and 0 or position * step * direction[3],
-                    vertical and position * step * direction[4] or 0);
-                position = position + 1;
+            local enabled = config[prefix .. "Enabled"] and config[prefix .. key];
+            local count = enabled and layout.maxIcons or 0;
+            for index = 1, count do
+                elements[#elements + 1] = GetIcon(root, key, index);
+            end
+            local icons = root.icons[key];
+            if icons then
+                for index = count + 1, #icons do icons[index]:Hide(); end
             end
         end
-        if count > 0 then
+        if #elements > 0 then
             anyVisible = true;
-            local stride = step * root:GetScale();
-            extentX = math.max(extentX, 48 + math.abs(config[prefix .. "OffsetX"]) + stride * (vertical and 0.5 or direction.centered and count / 2 or count));
-            extentY = math.max(extentY, 24 + math.abs(config[prefix .. "OffsetY"]) + stride * (vertical and count or 0.5));
+            root.layout:SetAnchorPoint(layout.anchor);
+            root.layout:SetGrowthDirection(layout.horizontal, layout.vertical);
+            root.layout:SetMaximumLineSize(layout.maxWidth);
+            root.layout:Apply(root.container, {
+                { elements = elements, elementSpacing = layout.gap, lineSpacing = layout.gap },
+            });
+            local width, barHeight = root.container:GetSize();
+            local scale = root:GetScale();
+            extentX = math.max(extentX, 48 + math.abs(config[prefix .. "OffsetX"]) + width * scale * (layout.centered and 0.5 or 1));
+            extentY = math.max(extentY, 24 + math.abs(config[prefix .. "OffsetY"]) + barHeight * scale);
         end
     end
     self.sample:SetScale(math.min(1.5, math.max(1, self.frame:GetWidth() - 16) / (2 * extentX), (height - 32) / (2 * extentY)));

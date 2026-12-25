@@ -3,7 +3,9 @@ local _, addon = ...;
 local style = addon.BIG_DEBUFFS_ICON_STYLE;
 local size = style.HIGHLIGHT_BASE_SIZE;
 local defaultSize = 11;
-local spacing = 6;
+local edge = 3;
+local footprint = size + 2 * edge;
+local baseScale = defaultSize / footprint;
 local categories = {
     { key = "Defensive", name = "Defensive", filter = "HELPFUL|BIG_DEFENSIVE" },
     { key = "External", name = "External Defensive", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE" },
@@ -11,15 +13,7 @@ local categories = {
 };
 addon.RaidBuffCategories = categories;
 
-local axis = AnchorUtil.FlowLayoutAxis;
 local flow = AnchorUtil.FlowDirection;
-local directions = {
-    CENTER_HORIZONTAL = { axis.Horizontal, "LEFT", flow.Right, flow.Down, centered = true },
-    RIGHT = { axis.Horizontal, "LEFT", flow.Right, flow.Down },
-    LEFT = { axis.Horizontal, "RIGHT", flow.Left, flow.Down },
-    UP = { axis.Vertical, "BOTTOM", flow.Right, flow.Up },
-    DOWN = { axis.Vertical, "TOP", flow.Right, flow.Down },
-};
 
 local function GetColor(key)
     return unpack(SweepyBoop.db.profile.raidFrames["buffBorder" .. key]);
@@ -28,7 +22,6 @@ end
 function addon.CreateRaidBuffVisual(button, key)
     button:SetSize(size, size);
     local icon, cooldown, backing = addon.CreateRaidAuraVisual(button, false);
-    local edge = spacing / 2;
     backing:ClearAllPoints();
     backing:SetPoint("TOPLEFT", button, "TOPLEFT", -edge, edge);
     backing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", edge, -edge);
@@ -60,6 +53,14 @@ local function InitializeButton(button, borders, key)
     borders[border] = key;
 end
 
+local function GroupLayout(index, gap)
+    return {
+        layoutIndex = index,
+        elementSpacing = gap, lineSpacing = gap, groupSpacing = 0,
+        elementWidth = size, elementHeight = size,
+    };
+end
+
 local function CreateBar(frame)
     local root = CreateFrame("Frame", nil, frame);
     root:SetSize(1, 1);
@@ -71,15 +72,11 @@ local function CreateBar(frame)
     for index, category in ipairs(categories) do
         local key = category.key;
         container:AddAuraGroup(key, category.filter, {
-            maxFrameCount = 3,
+            maxFrameCount = 1,
             sortMethod = AuraContainerSortMethod.Default,
             sortDirection = AuraContainerSortDirection.Normal,
             initializeFrame = function(button) InitializeButton(button, borders, key); end,
-            layout = {
-                layoutIndex = index,
-                elementSpacing = spacing, groupSpacing = spacing,
-                elementWidth = size, elementHeight = size,
-            },
+            layout = GroupLayout(index, 0),
         });
     end
     return { root = root, container = container, borders = borders };
@@ -88,29 +85,50 @@ end
 local revision = 0;
 local pendingColors = false;
 
-function addon.PositionRaidBuffBar(frame, root, config, prefix)
-    local scale = defaultSize / size * config[prefix .. "Scale"];
+function addon.PositionRaidBuffBar(frame, root, container, config, prefix)
+    local scale = baseScale * config[prefix .. "Scale"];
+    local direction = config[prefix .. "Direction"];
+    local upward = config[prefix .. "GrowUpward"];
+    local columns = config[prefix .. "Columns"];
+    local horizontal = direction == "LEFT" and flow.Left or flow.Right;
+    local vertical = upward and flow.Up or flow.Down;
+    local side = horizontal == flow.Left and "RIGHT" or "LEFT";
+    local row = upward and "BOTTOM" or "TOP";
+    local centered = direction == "CENTER_HORIZONTAL";
+    local gap = 2 * edge + config[prefix .. "Spacing"] / baseScale;
     root:SetScale(scale);
     root:ClearAllPoints();
     root:SetPoint("CENTER", frame, config[prefix .. "Anchor"],
         config[prefix .. "OffsetX"] / scale, config[prefix .. "OffsetY"] / scale);
-    return directions[config[prefix .. "Direction"]], size + spacing;
+    container:ClearAllPoints();
+    container:SetPoint(centered and row or row .. side, root, "CENTER",
+        centered and 0 or horizontal * edge, -vertical * size / 2);
+    return {
+        anchor = row .. side, horizontal = horizontal, vertical = vertical,
+        maxWidth = columns * (size + gap) - gap + 0.01,
+        gap = gap, maxIcons = config[prefix .. "MaxIcons"], centered = centered,
+    };
 end
 
 local function ApplyLayout(frame, bar, config, prefix)
     local container = bar.container;
-    local direction = addon.PositionRaidBuffBar(frame, bar.root, config, prefix);
-    container:SetFlowLayoutAxis(direction[1]);
-    container:SetFlowLayoutAnchorPoint(direction[2]);
-    container:SetFlowLayoutGrowthDirection(direction[3], direction[4]);
-    container:ClearAllPoints();
-    container:SetPoint(direction.centered and "CENTER" or direction[2], bar.root, "CENTER");
-    for _, category in ipairs(categories) do
-        local enabled = config[prefix .. category.key];
-        if container:IsAuraGroupEnabled(category.key) ~= enabled then
-            container:SetAuraGroupEnabled(category.key, enabled);
+    local layout = addon.PositionRaidBuffBar(frame, bar.root, container, config, prefix);
+    container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal);
+    container:SetFlowLayoutAnchorPoint(layout.anchor);
+    container:SetFlowLayoutGrowthDirection(layout.horizontal, layout.vertical);
+    container:SetFlowLayoutMaximumLineSize(layout.maxWidth);
+    for index, category in ipairs(categories) do
+        local key = category.key;
+        local enabled = config[prefix .. key];
+        if bar.gap ~= layout.gap then
+            container:SetAuraGroupLayout(key, GroupLayout(index, layout.gap));
+        end
+        container:SetAuraGroupMaxFrameCount(key, layout.maxIcons);
+        if container:IsAuraGroupEnabled(key) ~= enabled then
+            container:SetAuraGroupEnabled(key, enabled);
         end
     end
+    bar.gap = layout.gap;
     bar.revision = revision;
     if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
         pendingColors = true;
