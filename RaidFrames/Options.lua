@@ -328,7 +328,8 @@ local function BuildBuffBarOptions()
     };
     for index, category in ipairs(addon.RaidBuffCategories) do
         args["buffBorder" .. category.key] = {
-            order = 2 + index, type = "color", name = category.name, width = 1,
+            order = 2 + index, type = "color", name = category.name,
+            width = "relative", relWidth = category.key == "External" and 0.38 or 0.3,
             get = function(info) return unpack(SweepyBoop.db.profile.raidFrames[info[#info]]); end,
             set = function(info, r, g, b)
                 SetRaidFrameOptionAndRefresh(info, { r, g, b }, RefreshBuffBars);
@@ -346,49 +347,51 @@ local function BuildBuffBarOptions()
         local order = i * 20;
         local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"]; end
         args[prefix .. "Header"] = { order = order, type = "header", name = "Bar " .. i };
-        args[prefix .. "Enabled"] = { order = order + 1, type = "toggle", name = "Enabled", width = 0.65 };
+        args[prefix .. "Enabled"] = {
+            order = order + 1, type = "toggle", name = "Enabled", width = "relative", relWidth = 0.16,
+        };
         for index, category in ipairs(addon.RaidBuffCategories) do
             args[prefix .. category.key] = {
                 order = order + 1 + index, type = "toggle", name = category.name,
-                width = category.key == "External" and 1.1 or 0.75, disabled = Disabled,
+                width = "relative", relWidth = category.key == "External" and 0.26 or 0.18, disabled = Disabled,
                 desc = category.key == "Offensive" and "Important buffs excluding personal and external defensives." or nil,
             };
         end
-        args[prefix .. "Break"] = { order = order + 5, type = "description", name = "", width = "full" };
+        args[prefix .. "GrowUpward"] = {
+            order = order + 5, type = "toggle", name = "Grow upward",
+            width = "relative", relWidth = 0.2, disabled = Disabled,
+        };
         args[prefix .. "MaxIcons"] = {
             order = order + 6, type = "range", name = "Max icons per category",
-            min = 1, max = 3, step = 1, width = 1.2, disabled = Disabled,
-        };
-        args[prefix .. "Spacing"] = {
-            order = order + 7, type = "range", name = "Icon spacing",
-            min = 0, max = 8, step = 1, width = 0.9, disabled = Disabled,
-        };
-        args[prefix .. "Scale"] = {
-            order = order + 8, type = "range", name = "Icon Scale", isPercent = true,
-            min = 0.5, max = 2.5, step = 0.05, width = 0.9, disabled = Disabled,
-            desc = "Scale all icons on this bar together. Offsets stay fixed.",
-        };
-        args[prefix .. "FlowBreak"] = { order = order + 9, type = "description", name = "", width = "full" };
-        args[prefix .. "Direction"] = {
-            order = order + 10, type = "select", name = "Grow Direction", width = 1.2, disabled = Disabled,
-            values = { LEFT = "Left", CENTER_HORIZONTAL = "Center", RIGHT = "Right" },
+            min = 1, max = 3, step = 1, width = "relative", relWidth = 0.32, hidden = Disabled,
         };
         args[prefix .. "Columns"] = {
-            order = order + 11, type = "range", name = "Columns",
-            min = 1, max = 9, step = 1, width = 0.9, disabled = Disabled,
+            order = order + 7, type = "range", name = "Columns",
+            min = 1, max = 9, step = 1, width = "relative", relWidth = 0.2, hidden = Disabled,
         };
-        args[prefix .. "GrowUpward"] = {
-            order = order + 12, type = "toggle", name = "Grow upward", width = 1, disabled = Disabled,
+        args[prefix .. "Spacing"] = {
+            order = order + 8, type = "range", name = "Icon spacing",
+            min = 0, max = 8, step = 1, width = "relative", relWidth = 0.23, hidden = Disabled,
         };
-        args[prefix .. "AnchorBreak"] = { order = order + 13, type = "description", name = "", width = "full" };
+        args[prefix .. "Scale"] = {
+            order = order + 9, type = "range", name = "Icon Scale", isPercent = true,
+            min = 0.5, max = 2.5, step = 0.05, width = "relative", relWidth = 0.23, hidden = Disabled,
+            desc = "Scale all icons on this bar together. Offsets stay fixed.",
+        };
         args[prefix .. "Anchor"] = {
-            order = order + 14, type = "select", name = "Anchor", values = anchors,
-            width = 1.2, disabled = Disabled, desc = "Point on the raid frame where the bar starts.",
+            order = order + 10, type = "select", name = "Anchor", values = anchors,
+            width = "relative", relWidth = 0.27, hidden = Disabled,
+            desc = "Point on the raid frame where the bar starts.",
+        };
+        args[prefix .. "Direction"] = {
+            order = order + 11, type = "select", name = "Grow Direction",
+            width = "relative", relWidth = 0.25, hidden = Disabled,
+            values = { LEFT = "Left", CENTER_HORIZONTAL = "Center", RIGHT = "Right" },
         };
         for index, axis in ipairs({ "X", "Y" }) do
             args[prefix .. "Offset" .. axis] = {
-                order = order + 14 + index, type = "range", name = "Offset " .. axis,
-                min = -80, max = 80, step = 1, width = 0.9, disabled = Disabled,
+                order = order + 11 + index, type = "range", name = "Offset " .. axis,
+                min = -80, max = 80, step = 1, width = "relative", relWidth = 0.23, hidden = Disabled,
             };
         end
     end
