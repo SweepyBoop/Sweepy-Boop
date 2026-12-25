@@ -29,7 +29,12 @@ function addon.CreateRaidBuffVisual(button, key)
     button:SetSize(size, size);
     local icon, cooldown = addon.CreateRaidAuraVisual(button, false);
     local glow = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", 0.9);
-    local border = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_BORDER_TEXTURE, "OVERLAY", 1);
+    local border = button:CreateTexture(nil, "OVERLAY");
+    local padding = style.DEBUFF_BORDER_PADDING;
+    border:SetPoint("TOPLEFT", button, "TOPLEFT", -padding, padding);
+    border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", padding, -padding);
+    border:SetTexture(style.DEBUFF_BORDER_TEXTURE);
+    border:SetTexCoord(unpack(style.DEBUFF_BORDER_TEX_COORDS));
     glow:SetVertexColor(GetColor(key));
     border:SetVertexColor(GetColor(key));
     return icon, cooldown, glow, border;
