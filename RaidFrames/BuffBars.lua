@@ -1,8 +1,9 @@
 local _, addon = ...;
 
-local size = 20;
-local spacing = 2;
 local style = addon.BIG_DEBUFFS_ICON_STYLE;
+local size = style.HIGHLIGHT_BASE_SIZE;
+local defaultSize = 11;
+local spacing = 6;
 local categories = {
     { key = "Defensive", name = "Defensive", filter = "HELPFUL|BIG_DEFENSIVE" },
     { key = "External", name = "External Defensive", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE" },
@@ -26,31 +27,16 @@ end
 local function InitializeButton(button, borders, key)
     button:SetSize(size, size);
     button:SetMouseMotionEnabled(false);
-    local icon = button:CreateTexture(nil, "ARTWORK");
-    icon:SetPoint("TOPLEFT", button, "TOPLEFT", 1, -1);
-    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1);
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92);
+    local icon, cooldown = addon.CreateRaidAuraVisual(button, false);
     button:SetIcon(icon);
-
-    local border = button:CreateTexture(nil, "OVERLAY");
-    local padding = size * style.HIGHLIGHT_PADDING / style.HIGHLIGHT_BASE_SIZE;
-    border:SetPoint("TOPLEFT", button, "TOPLEFT", -padding, padding);
-    border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", padding, -padding);
-    border:SetTexture(style.HIGHLIGHT_BORDER_TEXTURE);
-    border:SetVertexColor(GetColor(key));
-    borders[border] = key;
-
-    local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate");
-    cooldown:SetAllPoints(icon);
-    cooldown:SetDrawBling(false);
-    cooldown:SetReverse(true);
-    cooldown:SetDrawSwipe(true);
-    cooldown:SetSwipeColor(0, 0, 0, 0.5);
-    cooldown:SetDrawEdge(true);
-    cooldown:SetEdgeTexture(style.GLOW_COOLDOWN_EDGE_TEXTURE, 1, 1, 1, 1);
-    cooldown:SetHideCountdownNumbers(true);
-    cooldown.noCooldownCount = true;
     button:SetDurationCooldown(cooldown);
+
+    local glow = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", 0.9);
+    local border = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_BORDER_TEXTURE, "OVERLAY", 1);
+    glow:SetVertexColor(GetColor(key));
+    border:SetVertexColor(GetColor(key));
+    borders[glow] = key;
+    borders[border] = key;
 end
 
 local function CreateBar(frame)
@@ -87,7 +73,7 @@ local function ApplyLayout(frame, bar, config, prefix)
     container:SetFlowLayoutAxis(direction[1]);
     container:SetFlowLayoutAnchorPoint(direction[2]);
     container:SetFlowLayoutGrowthDirection(direction[3], direction[4]);
-    local scale = config[prefix .. "Scale"];
+    local scale = defaultSize / size * config[prefix .. "Scale"];
     bar.root:SetScale(scale);
     bar.root:ClearAllPoints();
     bar.root:SetPoint("CENTER", frame, config[prefix .. "Anchor"],

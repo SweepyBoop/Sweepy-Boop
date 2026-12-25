@@ -121,7 +121,7 @@ local function StyleCooldown(cooldown, config, showCountdown)
     UpdateCooldownFontSize(cooldown);
 end
 
-local function CreateDebuffVisual(frame, showCountdown)
+function addon.CreateRaidAuraVisual(frame, showCountdown)
     local backdrop = frame:CreateTexture(nil, "BACKGROUND");
     backdrop:SetAllPoints(frame);
     backdrop:SetColorTexture(0, 0, 0, 1);
@@ -138,7 +138,7 @@ local function CreateDebuffVisual(frame, showCountdown)
     return icon, cooldown;
 end
 
-local function CreateHighlightTexture(frame, texturePath, layer, alpha)
+function addon.CreateRaidAuraHighlightTexture(frame, texturePath, layer, alpha)
     local texture = frame:CreateTexture(nil, layer);
     texture:SetTexture(texturePath);
     texture:SetBlendMode("ADD");
@@ -169,7 +169,7 @@ local function AddSecureDispelTypeTexture(button, texture)
 end
 
 local function AddSecureHighlightTexture(button, texturePath, layer, alpha)
-    local texture = CreateHighlightTexture(button, texturePath, layer, alpha);
+    local texture = addon.CreateRaidAuraHighlightTexture(button, texturePath, layer, alpha);
     AddSecureDispelTypeTexture(button, texture);
 end
 
@@ -187,7 +187,7 @@ local function InitializeAuraButton(button, container, iconStyle, showCountdown)
     button:SetSize(iconBaseSize, iconBaseSize);
     button:SetMouseMotionEnabled(false);
 
-    local icon, cooldown = CreateDebuffVisual(button, showCountdown);
+    local icon, cooldown = addon.CreateRaidAuraVisual(button, showCountdown);
     button:SetIcon(icon);
     button:SetDurationCooldown(cooldown);
     container.sweepyBoopAuraButtons[#container.sweepyBoopAuraButtons + 1] = button;
@@ -375,20 +375,20 @@ local function EnsureTestIcon(frame, index)
     icon = CreateFrame("Frame", nil, root);
     icon:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset + index);
     icon:SetSize(iconBaseSize, iconBaseSize);
-    icon.texture, icon.cooldown = CreateDebuffVisual(icon);
+    icon.texture, icon.cooldown = addon.CreateRaidAuraVisual(icon);
     icon.plainBorder = icon:CreateTexture(nil, "OVERLAY");
     local plainPadding = addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_PADDING;
     icon.plainBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -plainPadding, plainPadding);
     icon.plainBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", plainPadding, -plainPadding);
     icon.plainBorder:SetTexture(addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_TEXTURE);
     icon.plainBorder:SetTexCoord(unpack(addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_TEX_COORDS));
-    icon.highlightGlow = CreateHighlightTexture(
+    icon.highlightGlow = addon.CreateRaidAuraHighlightTexture(
         icon,
         addon.BIG_DEBUFFS_ICON_STYLE.HIGHLIGHT_GLOW_TEXTURE,
         "BORDER",
         0.9
     );
-    icon.highlightBorder = CreateHighlightTexture(
+    icon.highlightBorder = addon.CreateRaidAuraHighlightTexture(
         icon,
         addon.BIG_DEBUFFS_ICON_STYLE.HIGHLIGHT_BORDER_TEXTURE,
         "OVERLAY",

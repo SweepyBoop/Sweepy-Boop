@@ -78,8 +78,8 @@ ArenaFrames\DRFixed.lua
 ArenaFrames\Options.lua
 
 RaidFrames\BuffHelper.lua
-RaidFrames\BuffBars.lua
 RaidFrames\DebuffIcons.lua
+RaidFrames\BuffBars.lua
 RaidFrames\AggroHighlightConstants.lua
 RaidFrames\AggroMarkerRenderer.lua
 RaidFrames\FixBlizzardRaidAggro.lua
