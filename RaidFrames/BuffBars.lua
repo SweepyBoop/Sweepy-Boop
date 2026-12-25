@@ -6,6 +6,8 @@ local shadowTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
 local size = alertStyle.BASE_SIZE;
 local edge = 2;
 local footprint = size + 2 * edge;
+local maxBaseSize = 32;
+
 local function CenterIconSize(frame)
     local center = frame.centerStatusIcon;
     if center and not center:IsForbidden() then
@@ -96,7 +98,7 @@ local revision = 0;
 local pendingColors = false;
 
 function addon.PositionRaidBuffBar(frame, root, container, config, prefix, centerSize)
-    local baseScale = (centerSize or CenterIconSize(frame)) / footprint;
+    local baseScale = math.min(centerSize or CenterIconSize(frame), maxBaseSize) / footprint;
     local scale = baseScale * config[prefix .. "Scale"];
     local direction = config[prefix .. "Direction"];
     local upward = config[prefix .. "GrowUpward"];
