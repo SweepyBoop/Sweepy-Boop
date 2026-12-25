@@ -1,8 +1,7 @@
 local _, addon = ...;
 
-local style = addon.BIG_DEBUFFS_ICON_STYLE;
 local alertStyle = addon.ARENA_OFFENSIVE_ICON_STYLE;
-local shadowTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
+local borderTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
 local size = alertStyle.BASE_SIZE;
 local edge = 2;
 local footprint = size + 2 * edge;
@@ -30,36 +29,22 @@ local function GetColor(key)
 end
 
 function addon.CreateRaidBuffVisual(button, key)
-    local icon, cooldown, backing, shadow = addon.CreateImportantAuraVisual(button, shadowTexture);
+    local icon, cooldown, backing, border = addon.CreateImportantAuraVisual(button, borderTexture);
     cooldown:SetHideCountdownNumbers(true);
     cooldown.noCooldownCount = true;
-    backing:ClearAllPoints();
-    backing:SetPoint("TOPLEFT", shadow, "TOPLEFT", 1, -1);
-    backing:SetPoint("BOTTOMRIGHT", shadow, "BOTTOMRIGHT", -1, 1);
-    backing:SetTexture(shadowTexture);
-    backing:SetTexCoord(unpack(alertStyle.SHADOW_TEX_COORDS));
-    backing:SetVertexColor(0, 0, 0, 1);
-
-    local glow = addon.CreateRaidAuraHighlightTexture(
-        button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", alertStyle.HIGHLIGHT_GLOW_ALPHA
-    );
-    local border = addon.CreateRaidAuraHighlightTexture(
-        button, style.HIGHLIGHT_BORDER_TEXTURE, "OVERLAY", alertStyle.HIGHLIGHT_BORDER_ALPHA
-    );
-    glow:SetVertexColor(GetColor(key));
+    backing:Hide();
+    border:SetSize(size + 18, size + 18);
+    border:SetTexCoord(0, 1, 0, 1);
     border:SetVertexColor(GetColor(key));
-    shadow:SetVertexColor(GetColor(key));
-    return icon, cooldown, glow, border, shadow;
+    return icon, cooldown, border;
 end
 
 local function InitializeButton(button, borders, key)
     button:SetMouseMotionEnabled(false);
-    local icon, cooldown, glow, border, shadow = addon.CreateRaidBuffVisual(button, key);
+    local icon, cooldown, border = addon.CreateRaidBuffVisual(button, key);
     button:SetIcon(icon);
     button:SetDurationCooldown(cooldown);
-    borders[glow] = key;
     borders[border] = key;
-    borders[shadow] = key;
 end
 
 local function GroupLayout(index, gap)

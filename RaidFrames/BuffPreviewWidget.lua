@@ -26,14 +26,12 @@ local function GetIcon(root, key, index)
     local icon = root.icons[key][index];
     if not icon then
         icon = CreateFrame("Frame", nil, root.container);
-        icon.texture, icon.cooldown, icon.glow, icon.border, icon.shadow = addon.CreateRaidBuffVisual(icon, key);
+        icon.texture, icon.cooldown, icon.border = addon.CreateRaidBuffVisual(icon, key);
         icon.texture:SetTexture(addon.GetSpellTexture(spells[key][index]));
         root.icons[key][index] = icon;
     end
     local color = SweepyBoop.db.profile.raidFrames["buffBorder" .. key];
-    icon.glow:SetVertexColor(unpack(color));
     icon.border:SetVertexColor(unpack(color));
-    icon.shadow:SetVertexColor(unpack(color));
     icon:Show();
     return icon;
 end
