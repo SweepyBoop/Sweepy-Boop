@@ -107,13 +107,20 @@ function addon.PositionRaidBuffBar(frame, root, container, config, prefix, cente
     local row = upward and "BOTTOM" or "TOP";
     local centered = direction == "CENTER_HORIZONTAL";
     local gap = 2 * edge + config[prefix .. "Spacing"] / baseScale;
+    local anchor = config[prefix .. "Anchor"];
+    local firstRowY = 0;
+    if anchor:sub(1, 3) == "TOP" then
+        firstRowY = -footprint / 2;
+    elseif anchor:sub(1, 6) == "BOTTOM" then
+        firstRowY = footprint / 2;
+    end
     root:SetScale(scale);
     root:ClearAllPoints();
-    root:SetPoint("CENTER", frame, config[prefix .. "Anchor"],
+    root:SetPoint("CENTER", frame, anchor,
         config[prefix .. "OffsetX"] / scale, config[prefix .. "OffsetY"] / scale);
     container:ClearAllPoints();
     container:SetPoint(centered and row or row .. side, root, "CENTER",
-        centered and 0 or horizontal * edge, -vertical * size / 2);
+        centered and 0 or horizontal * edge, firstRowY - vertical * size / 2);
     return {
         anchor = row .. side, horizontal = horizontal, vertical = vertical,
         maxWidth = columns * (size + gap) - gap + 0.01,
