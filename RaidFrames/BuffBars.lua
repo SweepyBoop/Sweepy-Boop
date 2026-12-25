@@ -65,11 +65,14 @@ local function CreateBar(frame)
     local borders = {};
     for index, category in ipairs(categories) do
         local key = category.key;
+        -- AuraContainerUtil.DoesAuraPassCandidateFilters checks includeSpellIDs internally;
+        -- we never need to read a potentially secret aura spell ID.
         container:AddAuraGroup(key, "HELPFUL", {
             candidateFilters = { includeSpellIDs = category.spellIDs },
             maxFrameCount = 1,
             sortMethod = AuraContainerSortMethod.Default,
             sortDirection = AuraContainerSortDirection.Normal,
+            -- AuraContainerCustomFrameProviderMixin:CreateFrame runs this before applying button restrictions.
             initializeFrame = function(button) InitializeButton(button, borders, key); end,
             layout = GroupLayout(index, 0),
         });
@@ -108,6 +111,7 @@ function addon.PositionRaidBuffBar(frame, root, container, config, prefix, cente
         centered and 0 or horizontal * edge, firstRowY - vertical * size / 2);
     return {
         anchor = row .. side, horizontal = horizontal, vertical = vertical,
+        -- AnchorUtil.ApplyFlowLayout tests the next icon before its trailing gap; allow for rounding.
         maxWidth = columns * (size + gap) - gap + 0.01,
         gap = gap, maxIcons = config[prefix .. "MaxIcons"], centered = centered,
     };
@@ -166,6 +170,7 @@ function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
             if container:GetUnit() ~= unit then
                 container:SetUnit(unit);
             elseif forceRefresh then
+                -- AuraContainerSharedMixin:SetUnit skips unchanged tokens, even after a roster swap.
                 container:UpdateAllAuras();
             end
             container:Show();
