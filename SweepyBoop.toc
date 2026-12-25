@@ -85,6 +85,7 @@ RaidFrames\AggroMarkerRenderer.lua
 RaidFrames\FixBlizzardRaidAggro.lua
 RaidFrames\AggroPreviewWidget.lua
 RaidFrames\DebuffPreviewWidget.lua
+RaidFrames\BuffPreviewWidget.lua
 RaidFrames\TeammateTrinketIcons.lua
 RaidFrames\TeammateTrinketPreviewWidget.lua
 RaidFrames\Options.lua

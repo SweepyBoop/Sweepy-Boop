@@ -14,6 +14,7 @@ addon.RaidBuffCategories = categories;
 local axis = AnchorUtil.FlowLayoutAxis;
 local flow = AnchorUtil.FlowDirection;
 local directions = {
+    CENTER_HORIZONTAL = { axis.Horizontal, "LEFT", flow.Right, flow.Down, centered = true },
     RIGHT = { axis.Horizontal, "LEFT", flow.Right, flow.Down },
     LEFT = { axis.Horizontal, "RIGHT", flow.Left, flow.Down },
     UP = { axis.Vertical, "BOTTOM", flow.Right, flow.Up },
@@ -24,17 +25,21 @@ local function GetColor(key)
     return unpack(SweepyBoop.db.profile.raidFrames["buffBorder" .. key]);
 end
 
-local function InitializeButton(button, borders, key)
+function addon.CreateRaidBuffVisual(button, key)
     button:SetSize(size, size);
-    button:SetMouseMotionEnabled(false);
     local icon, cooldown = addon.CreateRaidAuraVisual(button, false);
-    button:SetIcon(icon);
-    button:SetDurationCooldown(cooldown);
-
     local glow = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", 0.9);
     local border = addon.CreateRaidAuraHighlightTexture(button, style.HIGHLIGHT_BORDER_TEXTURE, "OVERLAY", 1);
     glow:SetVertexColor(GetColor(key));
     border:SetVertexColor(GetColor(key));
+    return icon, cooldown, glow, border;
+end
+
+local function InitializeButton(button, borders, key)
+    button:SetMouseMotionEnabled(false);
+    local icon, cooldown, glow, border = addon.CreateRaidBuffVisual(button, key);
+    button:SetIcon(icon);
+    button:SetDurationCooldown(cooldown);
     borders[glow] = key;
     borders[border] = key;
 end
@@ -67,19 +72,23 @@ end
 local revision = 0;
 local pendingColors = false;
 
+function addon.PositionRaidBuffBar(frame, root, config, prefix)
+    local scale = defaultSize / size * config[prefix .. "Scale"];
+    root:SetScale(scale);
+    root:ClearAllPoints();
+    root:SetPoint("CENTER", frame, config[prefix .. "Anchor"],
+        config[prefix .. "OffsetX"] / scale, config[prefix .. "OffsetY"] / scale);
+    return directions[config[prefix .. "Direction"]], size + spacing;
+end
+
 local function ApplyLayout(frame, bar, config, prefix)
     local container = bar.container;
-    local direction = directions[config[prefix .. "Direction"]];
+    local direction = addon.PositionRaidBuffBar(frame, bar.root, config, prefix);
     container:SetFlowLayoutAxis(direction[1]);
     container:SetFlowLayoutAnchorPoint(direction[2]);
     container:SetFlowLayoutGrowthDirection(direction[3], direction[4]);
-    local scale = defaultSize / size * config[prefix .. "Scale"];
-    bar.root:SetScale(scale);
-    bar.root:ClearAllPoints();
-    bar.root:SetPoint("CENTER", frame, config[prefix .. "Anchor"],
-        config[prefix .. "OffsetX"] / scale, config[prefix .. "OffsetY"] / scale);
     container:ClearAllPoints();
-    container:SetPoint(direction[2], bar.root, "CENTER");
+    container:SetPoint(direction.centered and "CENTER" or direction[2], bar.root, "CENTER");
     for _, category in ipairs(categories) do
         local enabled = config[prefix .. category.key];
         if container:IsAuraGroupEnabled(category.key) ~= enabled then

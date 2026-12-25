@@ -315,10 +315,15 @@ end
 
 local function RefreshBuffBars()
     SweepyBoop:RefreshRaidFrameIcons();
+    if addon.RefreshRaidBuffPreviews then addon.RefreshRaidBuffPreviews(); end
 end
 
 local function BuildBuffBarOptions()
     local args = {
+        preview = {
+            order = 0, type = "description", width = "full", name = "Preview",
+            dialogControl = "RaidFrameBuffBarPreview-SweepyBoop",
+        },
         borders = { order = 1, type = "header", name = "Border Colors (All Bars)" },
     };
     for index, category in ipairs(addon.RaidBuffCategories) do
@@ -356,7 +361,10 @@ local function BuildBuffBarOptions()
         };
         args[prefix .. "Direction"] = {
             order = order + 7, type = "select", name = "Grow Direction", width = 0.85, disabled = Disabled,
-            values = { LEFT = "Left", RIGHT = "Right", UP = "Up", DOWN = "Down" },
+            values = {
+                LEFT = "Left", RIGHT = "Right", UP = "Up", DOWN = "Down",
+                CENTER_HORIZONTAL = "CENTER_HORIZONTAL",
+            },
         };
         args[prefix .. "Scale"] = {
             order = order + 7.5, type = "range", name = "Icon Scale", isPercent = true,
