@@ -242,7 +242,7 @@ local defaults = {
             buffBorderDefensive = { 0, 1, 0 },
             buffBorderExternal = { 0, 0, 1 },
             buffBorderOffensive = { 1, 0, 0 },
-            buffBar1Enabled = true,
+            buffBar1Enabled = false,
             buffBar1Defensive = true,
             buffBar1External = true,
             buffBar1Offensive = true,
@@ -381,6 +381,7 @@ if addon.internal then -- Set default for internal version
     defaults.profile.nameplatesEnemy.auraFilterEnabled = true;
     defaults.profile.nameplatesEnemy.showBuffsOnEnemy = true;
     defaults.profile.nameplatesEnemy.bigDebuffsEnabled = true;
+    defaults.profile.raidFrames.buffBar1Enabled = true;
     defaults.profile.raidFrames.raidFrameDebuffIconsEnabled = true;
     defaults.profile.raidFrames.raidFrameTeammateTrinketEnabled = true;
     defaults.profile.arenaFrames.arenaImportantAuraVoiceEnabled = true;
