@@ -98,7 +98,7 @@ local function Constructor()
     disabledText:SetText(addon.L["Disabled"]);
     local widget = {
         type = Type, frame = frame, sample = sample, disabledText = disabledText,
-        bars = { CreateBar(sample), CreateBar(sample), CreateBar(sample) },
+        bars = {},
         OnAcquire = function(self)
             widgets[self] = true;
             self:SetFullWidth(true);
@@ -111,6 +111,9 @@ local function Constructor()
         SetFontObject = function(_, font) label:SetFontObject(font or GameFontNormal); end,
         SetDisabled = function(self) Refresh(self); end,
     };
+    for i = 1, #addon.RAID_BUFF_BAR_NAMES do
+        widget.bars[i] = CreateBar(sample);
+    end
     frame:SetScript("OnShow", function() Refresh(widget); end);
     return AceGUI:RegisterAsWidget(widget);
 end

@@ -151,7 +151,7 @@ function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
     local config = SweepyBoop.db.profile.raidFrames;
     local bars = frame.sweepyBoopBuffBars;
     local centerSize;
-    for i = 1, 3 do
+    for i = 1, #addon.RAID_BUFF_BAR_NAMES do
         local prefix = "buffBar" .. i;
         local bar = bars and bars[i];
         if unit and config[prefix .. "Enabled"] and (config[prefix .. "Defensive"]

@@ -7,7 +7,7 @@ function addon.RemoveObsoleteProfileSettings(profile)
     local raidFrames = rawget(profile, "raidFrames");
     if type(raidFrames) == "table" then
         raidFrames.arenaRaidFrameSortOrder = nil;
-        for i = 1, 3 do
+        for i = 1, #addon.RAID_BUFF_BAR_NAMES do
             local prefix = "buffBar" .. i;
             local direction = raidFrames[prefix .. "Direction"];
             if direction == "UP" or direction == "DOWN" then
