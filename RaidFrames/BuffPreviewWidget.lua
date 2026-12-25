@@ -41,7 +41,6 @@ end
 local function Refresh(self)
     if not self.frame:IsShown() then return end
     local config = SweepyBoop.db.profile.raidFrames;
-    local extentX, extentY = 48, 24;
     local anyVisible = false;
     for i, root in ipairs(self.bars) do
         local prefix = "buffBar" .. i;
@@ -67,13 +66,8 @@ local function Refresh(self)
             root.layout:Apply(root.container, {
                 { elements = elements, elementSpacing = layout.gap, lineSpacing = layout.gap },
             });
-            local width, barHeight = root.container:GetSize();
-            local scale = root:GetScale();
-            extentX = math.max(extentX, 48 + math.abs(config[prefix .. "OffsetX"]) + width * scale * (layout.centered and 0.5 or 1));
-            extentY = math.max(extentY, 24 + math.abs(config[prefix .. "OffsetY"]) + barHeight * scale);
         end
     end
-    self.sample:SetScale(math.min(1.5, math.max(1, self.frame:GetWidth() - 16) / (2 * extentX), (height - 32) / (2 * extentY)));
     self.sample:SetAlpha(anyVisible and 1 or 0.45);
     self.disabledText:SetShown(not anyVisible);
 end
@@ -87,9 +81,14 @@ local function Constructor()
     frame:Hide();
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
     label:SetPoint("TOPLEFT", 0, -4);
-    local sample = CreateFrame("Frame", nil, frame);
-    sample:SetPoint("CENTER", frame, "CENTER", 0, 0);
+    local canvas = CreateFrame("Frame", nil, frame);
+    canvas:SetPoint("TOPLEFT", 0, -18);
+    canvas:SetPoint("BOTTOMRIGHT", 0, 0);
+    canvas:SetClipsChildren(true);
+    local sample = CreateFrame("Frame", nil, canvas);
+    sample:SetPoint("CENTER", canvas, "CENTER");
     sample:SetSize(96, 48);
+    sample:SetScale(1.5);
     local outline = sample:CreateTexture(nil, "BACKGROUND");
     outline:SetAllPoints();
     outline:SetColorTexture(0, 0, 0, 1);
