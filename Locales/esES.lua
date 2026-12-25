@@ -339,7 +339,7 @@ local function ApplyTranslations(locale)
     L["Blessing of the Bronze warning."] = "Aviso de Bendición del Bronce.";
     L["Top row: Echo, Dream Breath."] = "Fila superior: Eco, Aliento de ensueño.";
     L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Fila 2, de menor a mayor importancia: Reversión, Vínculo vital, Dilatación temporal.";
-    L["Buff Bars"] = "Barras de beneficios";
+    L["Big Buffs"] = "Beneficios grandes";
     L["Border Colors (All Bars)"] = "Colores del borde (todas las barras)";
     L["External Defensive"] = "Defensivo externo";
     L["Offensive"] = "Ofensivo";

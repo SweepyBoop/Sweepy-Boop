@@ -825,7 +825,7 @@ addon.GetRaidFrameOptions = function(order)
             buffBars = {
                 order = 1.5,
                 type = "group",
-                name = "Buff Bars",
+                name = "Big Buffs",
                 set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
                 args = BuildBuffBarOptions(),
             },
