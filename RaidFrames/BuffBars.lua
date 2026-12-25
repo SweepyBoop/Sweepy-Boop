@@ -4,10 +4,22 @@ local style = addon.BIG_DEBUFFS_ICON_STYLE;
 local alertStyle = addon.ARENA_OFFENSIVE_ICON_STYLE;
 local shadowTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
 local size = alertStyle.BASE_SIZE;
-local defaultSize = 18;
 local edge = 2;
 local footprint = size + 2 * edge;
-local baseScale = defaultSize / footprint;
+local function CenterIconSize(frame)
+    local center = frame.centerStatusIcon;
+    if center and not center:IsForbidden() then
+        local width = center:GetWidth();
+        if not addon.IsSecretValue(width) and width and width > 0 then return width end
+    end
+
+    -- CompactUnitFrame scales its 22px center icon against a 72 x 36 frame.
+    local width, height = frame:GetSize();
+    if addon.IsSecretValue(width) or addon.IsSecretValue(height)
+        or not width or not height or width <= 0 or height <= 0 then return 22 end
+    return 22 * math.min(width / 72, height / 36);
+end
+
 local categories = {
     { key = "Defensive", name = "Defensive", filter = "HELPFUL|BIG_DEFENSIVE" },
     { key = "External", name = "External Defensive", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE" },
@@ -83,7 +95,8 @@ end
 local revision = 0;
 local pendingColors = false;
 
-function addon.PositionRaidBuffBar(frame, root, container, config, prefix)
+function addon.PositionRaidBuffBar(frame, root, container, config, prefix, centerSize)
+    local baseScale = (centerSize or CenterIconSize(frame)) / footprint;
     local scale = baseScale * config[prefix .. "Scale"];
     local direction = config[prefix .. "Direction"];
     local upward = config[prefix .. "GrowUpward"];
@@ -108,9 +121,9 @@ function addon.PositionRaidBuffBar(frame, root, container, config, prefix)
     };
 end
 
-local function ApplyLayout(frame, bar, config, prefix)
+local function ApplyLayout(frame, bar, config, prefix, centerSize)
     local container = bar.container;
-    local layout = addon.PositionRaidBuffBar(frame, bar.root, container, config, prefix);
+    local layout = addon.PositionRaidBuffBar(frame, bar.root, container, config, prefix, centerSize);
     container:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Horizontal);
     container:SetFlowLayoutAnchorPoint(layout.anchor);
     container:SetFlowLayoutGrowthDirection(layout.horizontal, layout.vertical);
@@ -126,6 +139,7 @@ local function ApplyLayout(frame, bar, config, prefix)
             container:SetAuraGroupEnabled(key, enabled);
         end
     end
+    bar.centerSize = centerSize;
     bar.gap = layout.gap;
     bar.revision = revision;
     if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then
@@ -140,6 +154,7 @@ end
 function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
     local config = SweepyBoop.db.profile.raidFrames;
     local bars = frame.sweepyBoopBuffBars;
+    local centerSize;
     for i = 1, 3 do
         local prefix = "buffBar" .. i;
         local bar = bars and bars[i];
@@ -151,8 +166,9 @@ function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
                 bar = CreateBar(frame);
                 bars[i] = bar;
             end
-            if bar.revision ~= revision then
-                ApplyLayout(frame, bar, config, prefix);
+            centerSize = centerSize or CenterIconSize(frame);
+            if bar.revision ~= revision or bar.centerSize ~= centerSize then
+                ApplyLayout(frame, bar, config, prefix, centerSize);
             end
             local container = bar.container;
             if container:GetUnit() ~= unit then
