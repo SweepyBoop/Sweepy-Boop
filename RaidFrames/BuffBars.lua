@@ -35,6 +35,7 @@ function addon.CreateRaidBuffVisual(button, key)
     border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", padding, -padding);
     border:SetTexture(style.DEBUFF_BORDER_TEXTURE);
     border:SetTexCoord(unpack(style.DEBUFF_BORDER_TEX_COORDS));
+    glow:SetBlendMode("BLEND");
     glow:SetVertexColor(GetColor(key));
     border:SetVertexColor(GetColor(key));
     return icon, cooldown, glow, border;
