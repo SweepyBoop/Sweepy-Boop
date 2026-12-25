@@ -87,8 +87,7 @@ local function Constructor()
     canvas:SetClipsChildren(true);
     local sample = CreateFrame("Frame", nil, canvas);
     sample:SetPoint("CENTER", canvas, "CENTER");
-    sample:SetSize(96, 48);
-    sample:SetScale(1.5);
+    sample:SetSize(144, 72);
     local outline = sample:CreateTexture(nil, "BACKGROUND");
     outline:SetAllPoints();
     outline:SetColorTexture(0, 0, 0, 1);
