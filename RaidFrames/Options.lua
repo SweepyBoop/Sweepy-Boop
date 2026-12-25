@@ -329,7 +329,6 @@ local function BuildBuffBarOptions()
     for index, category in ipairs(addon.RaidBuffCategories) do
         args["buffBorder" .. category.key] = {
             order = 2 + index, type = "color", name = category.name,
-            width = "relative", relWidth = category.key == "External" and 0.38 or 0.3,
             get = function(info) return unpack(SweepyBoop.db.profile.raidFrames[info[#info]]); end,
             set = function(info, r, g, b)
                 SetRaidFrameOptionAndRefresh(info, { r, g, b }, RefreshBuffBars);
@@ -348,53 +347,77 @@ local function BuildBuffBarOptions()
         local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"]; end
         args[prefix .. "Header"] = { order = order, type = "header", name = "Bar " .. i };
         args[prefix .. "Enabled"] = {
-            order = order + 1, type = "toggle", name = "Enabled", width = "relative", relWidth = 0.16,
+            order = order + 1, type = "toggle", name = "Enabled",
         };
         for index, category in ipairs(addon.RaidBuffCategories) do
             args[prefix .. category.key] = {
                 order = order + 1 + index, type = "toggle", name = category.name,
-                width = "relative", relWidth = category.key == "External" and 0.26 or 0.18, disabled = Disabled,
+                disabled = Disabled,
                 desc = category.key == "Offensive" and "Important buffs excluding personal and external defensives." or nil,
             };
         end
         args[prefix .. "GrowUpward"] = {
             order = order + 5, type = "toggle", name = "Grow upward",
-            width = "relative", relWidth = 0.2, disabled = Disabled,
+            disabled = Disabled,
         };
         args[prefix .. "MaxIcons"] = {
             order = order + 6, type = "range", name = "Max icons per category",
-            min = 1, max = 3, step = 1, width = "relative", relWidth = 0.32, hidden = Disabled,
+            min = 1, max = 3, step = 1, hidden = Disabled,
         };
         args[prefix .. "Columns"] = {
             order = order + 7, type = "range", name = "Columns",
-            min = 1, max = 9, step = 1, width = "relative", relWidth = 0.2, hidden = Disabled,
+            min = 1, max = 9, step = 1, hidden = Disabled,
         };
         args[prefix .. "Spacing"] = {
             order = order + 8, type = "range", name = "Icon spacing",
-            min = 0, max = 8, step = 1, width = "relative", relWidth = 0.23, hidden = Disabled,
+            min = 0, max = 8, step = 1, hidden = Disabled,
         };
         args[prefix .. "Scale"] = {
             order = order + 9, type = "range", name = "Icon Scale", isPercent = true,
-            min = 0.5, max = 2.5, step = 0.05, width = "relative", relWidth = 0.23, hidden = Disabled,
+            min = 0.5, max = 2.5, step = 0.05, hidden = Disabled,
             desc = "Scale all icons on this bar together. Offsets stay fixed.",
         };
         args[prefix .. "Anchor"] = {
             order = order + 10, type = "select", name = "Anchor", values = anchors,
-            width = "relative", relWidth = 0.27, hidden = Disabled,
+            hidden = Disabled,
             desc = "Point on the raid frame where the bar starts.",
         };
         args[prefix .. "Direction"] = {
             order = order + 11, type = "select", name = "Grow Direction",
-            width = "relative", relWidth = 0.25, hidden = Disabled,
+            hidden = Disabled,
             values = { LEFT = "Left", CENTER_HORIZONTAL = "Center", RIGHT = "Right" },
         };
         for index, axis in ipairs({ "X", "Y" }) do
             args[prefix .. "Offset" .. axis] = {
                 order = order + 11 + index, type = "range", name = "Offset " .. axis,
-                min = -80, max = 80, step = 1, width = "relative", relWidth = 0.23, hidden = Disabled,
+                min = -80, max = 80, step = 1, hidden = Disabled,
             };
         end
     end
+    local measure = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormal");
+    measure:Hide();
+    local function TextWidth(text)
+        measure:SetText(addon.LocalizeText(text));
+        return math.ceil(measure:GetStringWidth());
+    end
+    for _, option in pairs(args) do
+        local kind = option.type;
+        if kind == "toggle" or kind == "color" or kind == "range" or kind == "select" then
+            local width = TextWidth(option.name);
+            if kind == "select" then
+                for _, value in pairs(option.values) do
+                    width = math.max(width, TextWidth(value) + 60);
+                end
+                width = math.max(145, width + 14);
+            elseif kind == "range" then
+                width = math.max(130, width + 18);
+            else
+                width = math.max(106, width + 42);
+            end
+            option.width = width / 170; -- AceConfigDialog width units
+        end
+    end
+    measure:SetText("");
     return args;
 end
 

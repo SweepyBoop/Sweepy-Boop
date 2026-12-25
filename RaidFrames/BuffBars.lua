@@ -6,7 +6,7 @@ local shadowTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
 local size = alertStyle.BASE_SIZE;
 local edge = 2;
 local footprint = size + 2 * edge;
-local maxBaseSize = 32;
+local maxBaseSize = 26;
 
 local function CenterIconSize(frame)
     local center = frame.centerStatusIcon;
