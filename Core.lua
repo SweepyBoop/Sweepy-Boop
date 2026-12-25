@@ -236,6 +236,36 @@ local defaults = {
             healerBuffHelperOffsetY = 0,
             druidBuffHelperWarning = false,
             evokerBuffHelper = true,
+            buffBar1Scale = 1,
+            buffBar2Scale = 1,
+            buffBar3Scale = 1,
+            buffBorderDefensive = { 0.2, 0.8, 1 },
+            buffBorderExternal = { 0.3, 1, 0.4 },
+            buffBorderOffensive = { 1, 0.35, 0.1 },
+            buffBar1Enabled = false,
+            buffBar1Defensive = true,
+            buffBar1External = false,
+            buffBar1Offensive = false,
+            buffBar1Anchor = "TOPRIGHT",
+            buffBar1Direction = "LEFT",
+            buffBar1OffsetX = -2,
+            buffBar1OffsetY = -11,
+            buffBar2Enabled = false,
+            buffBar2Defensive = false,
+            buffBar2External = true,
+            buffBar2Offensive = false,
+            buffBar2Anchor = "BOTTOMRIGHT",
+            buffBar2Direction = "LEFT",
+            buffBar2OffsetX = -2,
+            buffBar2OffsetY = 11,
+            buffBar3Enabled = false,
+            buffBar3Defensive = false,
+            buffBar3External = false,
+            buffBar3Offensive = true,
+            buffBar3Anchor = "LEFT",
+            buffBar3Direction = "LEFT",
+            buffBar3OffsetX = -2,
+            buffBar3OffsetY = 0,
             raidFrameDebuffIconsEnabled = false,
             raidFrameDebuffIconCount = 2,
             raidFrameDebuffIconStyle = addon.BIG_DEBUFFS_DEFAULTS.ICON_STYLE,
@@ -575,7 +605,7 @@ function SweepyBoop:OnInitialize()
 
     -- Recovered modules run independently of the temporary Mainline gate.
     self:SetupRaidFrameAuraModule();
-    self:SetupRaidFrameDebuffIcons();
+    self:SetupRaidFrameIcons();
     self:SetupRaidFrameTeammateTrinkets();
     self:SetupArenaOffensiveIcons();
     self:SetupArenaImportantAuraVoiceAnnouncements();
@@ -618,7 +648,7 @@ function SweepyBoop:RefreshConfig()
     if addon.PROJECT_MAINLINE then
         addon.FillArenaImportantAuraVoiceCalloutDefaults(self.db.profile.arenaFrames);
         self:RefreshHealerBuffHelper();
-        self:RefreshRaidFrameDebuffIcons();
+        self:RefreshRaidFrameIcons();
         self:RefreshRaidFrameTeammateTrinkets();
         self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();

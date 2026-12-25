@@ -75,7 +75,7 @@ local function SetAggroHighlightOptionAndRefresh(info, val)
 end
 
 local function RefreshRaidFrameDebuffIconsAndPreview()
-    SweepyBoop:RefreshRaidFrameDebuffIcons();
+    SweepyBoop:RefreshRaidFrameIcons();
     if addon.RefreshRaidFrameDebuffIconPreviewWidgets then
         addon.RefreshRaidFrameDebuffIconPreviewWidgets();
     end
@@ -311,6 +311,66 @@ local function BuildAggroHighlightLayoutOptions(args, orderOffset, keyPrefix, se
             disabled = LayoutDisabled,
             set = SetAggroHighlightOptionAndRefresh,
         };
+end
+
+local function RefreshBuffBars()
+    SweepyBoop:RefreshRaidFrameIcons();
+end
+
+local function BuildBuffBarOptions()
+    local args = {
+        borders = { order = 1, type = "header", name = "Border Colors (All Bars)" },
+    };
+    for index, category in ipairs(addon.RaidBuffCategories) do
+        args["buffBorder" .. category.key] = {
+            order = 2 + index, type = "color", name = category.name, width = 1,
+            get = function(info) return unpack(SweepyBoop.db.profile.raidFrames[info[#info]]); end,
+            set = function(info, r, g, b)
+                SetRaidFrameOptionAndRefresh(info, { r, g, b }, RefreshBuffBars);
+            end,
+        };
+    end
+
+    local anchors = {
+        TOPLEFT = "Top Left", TOP = "Top", TOPRIGHT = "Top Right",
+        LEFT = "Left", CENTER = "Center", RIGHT = "Right",
+        BOTTOMLEFT = "Bottom Left", BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom Right",
+    };
+    for i = 1, 3 do
+        local prefix = "buffBar" .. i;
+        local order = i * 10;
+        local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"]; end
+        args[prefix .. "Header"] = { order = order, type = "header", name = "Bar " .. i };
+        args[prefix .. "Enabled"] = { order = order + 1, type = "toggle", name = "Enabled", width = 0.65 };
+        for index, category in ipairs(addon.RaidBuffCategories) do
+            args[prefix .. category.key] = {
+                order = order + 1 + index, type = "toggle", name = category.name,
+                width = category.key == "External" and 1.1 or 0.75, disabled = Disabled,
+                desc = category.key == "Offensive" and "Important buffs excluding personal and external defensives." or nil,
+            };
+        end
+        args[prefix .. "Break"] = { order = order + 5, type = "description", name = "", width = "full" };
+        args[prefix .. "Anchor"] = {
+            order = order + 6, type = "select", name = "Anchor", values = anchors,
+            width = 0.9, disabled = Disabled, desc = "Point on the raid frame where the bar starts.",
+        };
+        args[prefix .. "Direction"] = {
+            order = order + 7, type = "select", name = "Grow Direction", width = 0.85, disabled = Disabled,
+            values = { LEFT = "Left", RIGHT = "Right", UP = "Up", DOWN = "Down" },
+        };
+        args[prefix .. "Scale"] = {
+            order = order + 7.5, type = "range", name = "Icon Scale", isPercent = true,
+            min = 0.5, max = 2.5, step = 0.05, width = 0.75, disabled = Disabled,
+            desc = "Scale all icons on this bar together. Offsets stay fixed.",
+        };
+        for index, axis in ipairs({ "X", "Y" }) do
+            args[prefix .. "Offset" .. axis] = {
+                order = order + 7 + index, type = "range", name = "Offset " .. axis,
+                min = -80, max = 80, step = 1, width = 0.75, disabled = Disabled,
+            };
+        end
+    end
+    return args;
 end
 
 addon.GetRaidFrameOptions = function(order)
@@ -706,6 +766,14 @@ addon.GetRaidFrameOptions = function(order)
                         set = SetTeammateTrinketOptionAndRefresh,
                     },
                 },
+            },
+
+            buffBars = {
+                order = 1.5,
+                type = "group",
+                name = "Buff Bars",
+                set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
+                args = BuildBuffBarOptions(),
             },
 
             aggroHighlight = {
