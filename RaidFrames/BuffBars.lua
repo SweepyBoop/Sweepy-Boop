@@ -61,7 +61,7 @@ local function CreateBar(frame)
     container:Hide();
     container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None);
     local borders = {};
-    for _, category in ipairs(categories) do
+    for index, category in ipairs(categories) do
         local key = category.key;
         container:AddAuraGroup(key, category.filter, {
             maxFrameCount = 3,
@@ -69,6 +69,7 @@ local function CreateBar(frame)
             sortDirection = AuraContainerSortDirection.Normal,
             initializeFrame = function(button) InitializeButton(button, borders, key); end,
             layout = {
+                layoutIndex = index,
                 elementSpacing = spacing, groupSpacing = spacing,
                 elementWidth = size, elementHeight = size,
             },
