@@ -135,7 +135,7 @@ function addon.CreateRaidAuraVisual(frame, showCountdown)
     local cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate");
     cooldown:SetAllPoints(icon);
     StyleCooldown(cooldown, GetConfig(), showCountdown);
-    return icon, cooldown, backdrop;
+    return icon, cooldown;
 end
 
 function addon.CreateRaidAuraHighlightTexture(frame, texturePath, layer, alpha)

@@ -1,9 +1,11 @@
 local _, addon = ...;
 
 local style = addon.BIG_DEBUFFS_ICON_STYLE;
-local size = style.HIGHLIGHT_BASE_SIZE;
+local alertStyle = addon.ARENA_OFFENSIVE_ICON_STYLE;
+local shadowTexture = addon.INTERFACE_SWEEPY .. "Art/RaidBuffIconShadow";
+local size = alertStyle.BASE_SIZE;
 local defaultSize = 11;
-local edge = 3;
+local edge = 2;
 local footprint = size + 2 * edge;
 local baseScale = defaultSize / footprint;
 local categories = {
@@ -20,37 +22,33 @@ local function GetColor(key)
 end
 
 function addon.CreateRaidBuffVisual(button, key)
-    button:SetSize(size, size);
-    local icon, cooldown, backing = addon.CreateRaidAuraVisual(button, false);
+    local icon, cooldown, backing, shadow = addon.CreateImportantAuraVisual(button, shadowTexture);
+    cooldown:SetHideCountdownNumbers(true);
+    cooldown.noCooldownCount = true;
     backing:ClearAllPoints();
     backing:SetPoint("TOPLEFT", button, "TOPLEFT", -edge, edge);
     backing:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", edge, -edge);
 
-    local glow = button:CreateTexture(nil, "BORDER");
-    glow:SetAllPoints(backing);
-    glow:SetTexture(style.HIGHLIGHT_GLOW_TEXTURE);
-    glow:SetAlpha(0.9);
-    local crop = (style.HIGHLIGHT_PADDING - edge) / (size + 2 * style.HIGHLIGHT_PADDING);
-    glow:SetTexCoord(crop, 1 - crop, crop, 1 - crop);
-    local border = button:CreateTexture(nil, "OVERLAY");
-    local padding = style.DEBUFF_BORDER_PADDING;
-    border:SetPoint("TOPLEFT", button, "TOPLEFT", -padding, padding);
-    border:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", padding, -padding);
-    border:SetTexture(style.DEBUFF_BORDER_TEXTURE);
-    border:SetTexCoord(unpack(style.DEBUFF_BORDER_TEX_COORDS));
-    glow:SetBlendMode("BLEND");
+    local glow = addon.CreateRaidAuraHighlightTexture(
+        button, style.HIGHLIGHT_GLOW_TEXTURE, "BORDER", alertStyle.HIGHLIGHT_GLOW_ALPHA
+    );
+    local border = addon.CreateRaidAuraHighlightTexture(
+        button, style.HIGHLIGHT_BORDER_TEXTURE, "OVERLAY", alertStyle.HIGHLIGHT_BORDER_ALPHA
+    );
     glow:SetVertexColor(GetColor(key));
     border:SetVertexColor(GetColor(key));
-    return icon, cooldown, glow, border;
+    shadow:SetVertexColor(GetColor(key));
+    return icon, cooldown, glow, border, shadow;
 end
 
 local function InitializeButton(button, borders, key)
     button:SetMouseMotionEnabled(false);
-    local icon, cooldown, glow, border = addon.CreateRaidBuffVisual(button, key);
+    local icon, cooldown, glow, border, shadow = addon.CreateRaidBuffVisual(button, key);
     button:SetIcon(icon);
     button:SetDurationCooldown(cooldown);
     borders[glow] = key;
     borders[border] = key;
+    borders[shadow] = key;
 end
 
 local function GroupLayout(index, gap)

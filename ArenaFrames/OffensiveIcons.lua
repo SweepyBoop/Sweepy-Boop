@@ -82,9 +82,9 @@ local function UpdateCountdownFontSize(cooldown)
     end
 end
 
-local function CreateOffensiveIconShadow(frame)
+local function CreateOffensiveIconShadow(frame, texture)
     local shadow = frame:CreateTexture(nil, "OVERLAY", nil, 2);
-    shadow:SetTexture(style.SHADOW_TEXTURE);
+    shadow:SetTexture(texture or style.SHADOW_TEXTURE);
     shadow:SetTexCoord(unpack(style.SHADOW_TEX_COORDS));
     shadow:SetHorizTile(false);
     shadow:SetVertTile(false);
@@ -144,12 +144,10 @@ local function AddSecureHighlightTexture(button, texturePath, layer, alpha)
     });
 end
 
-local function InitializeOffensiveIcon(frame, secureAuraButton)
+function addon.CreateImportantAuraVisual(frame, shadowTexture)
     frame:SetSize(baseIconSize, baseIconSize);
-    frame:SetMouseClickEnabled(false);
-    frame:SetMouseMotionEnabled(false);
 
-    CreateOffensiveIconShadow(frame);
+    local shadow = CreateOffensiveIconShadow(frame, shadowTexture);
 
     local backdrop = frame:CreateTexture(nil, "BACKGROUND");
     backdrop:SetAllPoints(frame);
@@ -164,7 +162,13 @@ local function InitializeOffensiveIcon(frame, secureAuraButton)
     cooldown:SetAllPoints(icon);
     ConfigureCooldownSwipe(cooldown);
     UpdateCountdownFontSize(cooldown);
+    return icon, cooldown, backdrop, shadow;
+end
 
+local function InitializeOffensiveIcon(frame, secureAuraButton)
+    frame:SetMouseClickEnabled(false);
+    frame:SetMouseMotionEnabled(false);
+    local icon, cooldown = addon.CreateImportantAuraVisual(frame);
     if secureAuraButton then
         frame:SetIcon(icon);
         frame:SetDurationCooldown(cooldown);
