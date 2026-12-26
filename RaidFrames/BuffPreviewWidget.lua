@@ -8,8 +8,8 @@ local widgets = setmetatable({}, { __mode = "k" });
 local spells = {
     Defensive = { 22812, 642, 871 },
     External = { 33206, 102342, 6940 },
-    Offensive = { 194223, 1719, 19574 },
-    Others = { 10060, 117679, 200183 },
+    Offensive = { 194223, 10060, 19574 },
+    Others = { 1044, 117679, 200183 },
 };
 local height = 156;
 

@@ -351,7 +351,7 @@ local function ApplyTranslations(locale)
     L["Bottom Left"] = "Abajo a la izquierda";
     L["Bottom Right"] = "Abajo a la derecha";
     L["Damage cooldowns such as Avenging Wrath and Combustion."] = "Potenciadores de daño como Cólera vengativa y Combustión.";
-    L["Healing and mixed-purpose cooldowns such as Tree of Life and Power Infusion."] = "Habilidades de sanación y de uso mixto como Árbol de vida e Infusión de poder.";
+    L["Healing and utility buffs such as Tree of Life and Blessing of Freedom."] = "Beneficios de sanación y utilidad como Árbol de vida y Bendición de libertad.";
     L["Point on the raid frame where the bar starts."] = "Punto del marco de banda donde comienza la barra.";
     L["Scale all icons on this bar together. Offsets stay fixed."] = "Ajusta la escala de todos los iconos de esta barra a la vez sin cambiar los desplazamientos.";
     L["Big Debuff Icons"] = "Iconos grandes de perjuicios";

@@ -338,7 +338,7 @@ local function BuildBuffBarOptions()
 
     local descriptions = {
         Offensive = "Damage cooldowns such as Avenging Wrath and Combustion.",
-        Others = "Healing and mixed-purpose cooldowns such as Tree of Life and Power Infusion.",
+        Others = "Healing and utility buffs such as Tree of Life and Blessing of Freedom.",
     };
     local anchors = {
         TOPLEFT = "Top Left", TOP = "Top", TOPRIGHT = "Top Right",
