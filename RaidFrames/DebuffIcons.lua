@@ -121,7 +121,7 @@ local function StyleCooldown(cooldown, config, showCountdown)
     UpdateCooldownFontSize(cooldown);
 end
 
-local function CreateDebuffVisual(frame, showCountdown)
+function addon.CreateRaidAuraVisual(frame, showCountdown)
     local backdrop = frame:CreateTexture(nil, "BACKGROUND");
     backdrop:SetAllPoints(frame);
     backdrop:SetColorTexture(0, 0, 0, 1);
@@ -138,7 +138,7 @@ local function CreateDebuffVisual(frame, showCountdown)
     return icon, cooldown;
 end
 
-local function CreateHighlightTexture(frame, texturePath, layer, alpha)
+function addon.CreateRaidAuraHighlightTexture(frame, texturePath, layer, alpha)
     local texture = frame:CreateTexture(nil, layer);
     texture:SetTexture(texturePath);
     texture:SetBlendMode("ADD");
@@ -169,7 +169,7 @@ local function AddSecureDispelTypeTexture(button, texture)
 end
 
 local function AddSecureHighlightTexture(button, texturePath, layer, alpha)
-    local texture = CreateHighlightTexture(button, texturePath, layer, alpha);
+    local texture = addon.CreateRaidAuraHighlightTexture(button, texturePath, layer, alpha);
     AddSecureDispelTypeTexture(button, texture);
 end
 
@@ -187,7 +187,7 @@ local function InitializeAuraButton(button, container, iconStyle, showCountdown)
     button:SetSize(iconBaseSize, iconBaseSize);
     button:SetMouseMotionEnabled(false);
 
-    local icon, cooldown = CreateDebuffVisual(button, showCountdown);
+    local icon, cooldown = addon.CreateRaidAuraVisual(button, showCountdown);
     button:SetIcon(icon);
     button:SetDurationCooldown(cooldown);
     container.sweepyBoopAuraButtons[#container.sweepyBoopAuraButtons + 1] = button;
@@ -375,20 +375,20 @@ local function EnsureTestIcon(frame, index)
     icon = CreateFrame("Frame", nil, root);
     icon:SetFrameLevel(frame:GetFrameLevel() + frameLevelOffset + index);
     icon:SetSize(iconBaseSize, iconBaseSize);
-    icon.texture, icon.cooldown = CreateDebuffVisual(icon);
+    icon.texture, icon.cooldown = addon.CreateRaidAuraVisual(icon);
     icon.plainBorder = icon:CreateTexture(nil, "OVERLAY");
     local plainPadding = addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_PADDING;
     icon.plainBorder:SetPoint("TOPLEFT", icon, "TOPLEFT", -plainPadding, plainPadding);
     icon.plainBorder:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", plainPadding, -plainPadding);
     icon.plainBorder:SetTexture(addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_TEXTURE);
     icon.plainBorder:SetTexCoord(unpack(addon.BIG_DEBUFFS_ICON_STYLE.DEBUFF_BORDER_TEX_COORDS));
-    icon.highlightGlow = CreateHighlightTexture(
+    icon.highlightGlow = addon.CreateRaidAuraHighlightTexture(
         icon,
         addon.BIG_DEBUFFS_ICON_STYLE.HIGHLIGHT_GLOW_TEXTURE,
         "BORDER",
         0.9
     );
-    icon.highlightBorder = CreateHighlightTexture(
+    icon.highlightBorder = addon.CreateRaidAuraHighlightTexture(
         icon,
         addon.BIG_DEBUFFS_ICON_STYLE.HIGHLIGHT_BORDER_TEXTURE,
         "OVERLAY",
@@ -454,20 +454,20 @@ end
 local function UpdateFrame(frame, forceRefresh)
     if ( not frame ) or frame:IsForbidden() then return end
 
+    local unit = frame.displayedUnit or frame.unit;
+    if not addon.IsUsingRealAuraData() or not IsFrameVisible(frame)
+        or not IsGroupUnit(unit) or not UnitExists(unit) then
+        unit = nil;
+    end
+    addon.UpdateRaidBuffBars(frame, unit, forceRefresh);
+
     if isTesting then
         ShowTestFrame(frame);
         return;
     end
 
     ClearTestIcons(frame);
-    local unit = frame.displayedUnit or frame.unit;
-    -- Blizzard's fake AuraContainer provider is Edit Mode preview data, not live unit state.
-    if ( not addon.IsUsingRealAuraData() )
-        or ( not IsEnabled() )
-        or ( not IsFrameVisible(frame) )
-        or ( not unit )
-        or ( not UnitExists(unit) )
-        or ( not IsGroupUnit(unit) ) then
+    if not unit or not IsEnabled() then
         HideContainers(frame);
         return;
     end
@@ -488,7 +488,12 @@ local function ReconcilePendingRestyle()
     -- Normal refreshes style immediately when access is permitted. A restricted
     -- attempt leaves this dirty flag set until the shared Blizzard restriction
     -- transition callback wakes one event-driven retry; no polling is required.
-    if ( not restylePending ) or ( not CanStyleAuraButtons() ) then return end
+    if not CanStyleAuraButtons() then return end
+    if addon.RaidBuffColorsPending() then
+        addon.InvalidateRaidBuffBars();
+    elseif not restylePending then
+        return;
+    end
     RefreshAllFrames();
 end
 
@@ -500,12 +505,13 @@ local function TrackFrame(frame)
         UpdateFrame(frame);
     elseif cufPool[frame] then
         cufPool[frame] = nil;
+        addon.UpdateRaidBuffBars(frame, nil);
         HideContainers(frame);
         ClearTestIcons(frame);
     end
 end
 
-function SweepyBoop:SetupRaidFrameDebuffIcons()
+function SweepyBoop:SetupRaidFrameIcons()
     if ( not addon.PROJECT_MAINLINE ) or setupComplete then return end
     setupComplete = true;
 
@@ -540,7 +546,8 @@ function SweepyBoop:SetupRaidFrameDebuffIcons()
     addon.RegisterAuraRestrictionListener("RaidFrameDebuffIcons", ReconcilePendingRestyle);
 end
 
-function SweepyBoop:RefreshRaidFrameDebuffIcons()
+function SweepyBoop:RefreshRaidFrameIcons()
+    addon.InvalidateRaidBuffBars();
     RefreshAllFrames();
     ReconcilePendingRestyle();
 end

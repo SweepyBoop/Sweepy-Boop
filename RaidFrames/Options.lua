@@ -75,7 +75,7 @@ local function SetAggroHighlightOptionAndRefresh(info, val)
 end
 
 local function RefreshRaidFrameDebuffIconsAndPreview()
-    SweepyBoop:RefreshRaidFrameDebuffIcons();
+    SweepyBoop:RefreshRaidFrameIcons();
     if addon.RefreshRaidFrameDebuffIconPreviewWidgets then
         addon.RefreshRaidFrameDebuffIconPreviewWidgets();
     end
@@ -311,6 +311,126 @@ local function BuildAggroHighlightLayoutOptions(args, orderOffset, keyPrefix, se
             disabled = LayoutDisabled,
             set = SetAggroHighlightOptionAndRefresh,
         };
+end
+
+local function RefreshBuffBars()
+    SweepyBoop:RefreshRaidFrameIcons();
+    if addon.RefreshRaidBuffPreviews then addon.RefreshRaidBuffPreviews(); end
+end
+
+local function BuildBuffBarOptions()
+    local args = {
+        preview = {
+            order = 0, type = "description", width = "full", name = "Preview",
+            dialogControl = "RaidFrameBuffBarPreview-SweepyBoop",
+        },
+        borders = { order = 1, type = "header", name = "Border Colors (All Bars)" },
+    };
+    for index, category in ipairs(addon.RaidBuffCategories) do
+        args["buffBorder" .. category.key] = {
+            order = 2 + index, type = "color", name = category.name,
+            get = function(info) return unpack(SweepyBoop.db.profile.raidFrames[info[#info]]); end,
+            set = function(info, r, g, b)
+                SetRaidFrameOptionAndRefresh(info, { r, g, b }, RefreshBuffBars);
+            end,
+        };
+    end
+
+    local descriptions = {
+        Offensive = "Damage cooldowns such as Avenging Wrath and Combustion.",
+        Others = "Healing and utility buffs such as Tree of Life and Blessing of Freedom.",
+    };
+    local anchors = {
+        TOPLEFT = "Top Left", TOP = "Top", TOPRIGHT = "Top Right",
+        LEFT = "Left", CENTER = "Center", RIGHT = "Right",
+        BOTTOMLEFT = "Bottom Left", BOTTOM = "Bottom", BOTTOMRIGHT = "Bottom Right",
+    };
+    for i, barName in ipairs(addon.RAID_BUFF_BAR_NAMES) do
+        local prefix = "buffBar" .. i;
+        local order = i * 20;
+        local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"]; end
+        args[prefix .. "Header"] = { order = order, type = "header", name = barName };
+        args[prefix .. "Enabled"] = {
+            order = order + 1, type = "toggle", name = "Enabled",
+        };
+        for index, category in ipairs(addon.RaidBuffCategories) do
+            args[prefix .. category.key] = {
+                order = order + 1 + index, type = "toggle", name = category.name,
+                disabled = Disabled,
+                desc = descriptions[category.key],
+            };
+        end
+        local function RowBreak(position)
+            return { order = order + position, type = "description", name = "", width = "full", hidden = Disabled };
+        end
+        args[prefix .. "IconsBreak"] = RowBreak(5.5);
+        args[prefix .. "MaxIcons"] = {
+            order = order + 6, type = "range", name = "Max icons per category",
+            min = 1, max = 3, step = 1, hidden = Disabled,
+        };
+        args[prefix .. "Spacing"] = {
+            order = order + 7, type = "range", name = "Icon spacing",
+            min = 0, max = 8, step = 1, hidden = Disabled,
+        };
+        args[prefix .. "Scale"] = {
+            order = order + 8, type = "range", name = "Icon Scale", isPercent = true,
+            min = 0.5, max = 2.5, step = 0.05, hidden = Disabled,
+            desc = "Scale all icons on this bar together. Offsets stay fixed.",
+        };
+        args[prefix .. "GrowthBreak"] = RowBreak(9);
+        args[prefix .. "Direction"] = {
+            order = order + 10, type = "select", name = "Grow Direction",
+            hidden = Disabled,
+            values = { LEFT = "Left", CENTER_HORIZONTAL = "Center", RIGHT = "Right" },
+        };
+        args[prefix .. "GrowUpward"] = {
+            order = order + 11, type = "toggle", name = "Grow upward",
+            hidden = Disabled,
+        };
+        args[prefix .. "Columns"] = {
+            order = order + 12, type = "range", name = "Columns",
+            min = 1, max = 3 * #addon.RaidBuffCategories, step = 1, hidden = Disabled,
+        };
+        args[prefix .. "PlacementBreak"] = RowBreak(13);
+        args[prefix .. "Anchor"] = {
+            order = order + 14, type = "select", name = "Anchor", values = anchors,
+            hidden = Disabled,
+            desc = "Point on the raid frame where the bar starts.",
+        };
+        for index, axis in ipairs({ "X", "Y" }) do
+            args[prefix .. "Offset" .. axis] = {
+                order = order + 14 + index, type = "range", name = "Offset " .. axis,
+                min = -80, max = 80, step = 1, hidden = Disabled,
+            };
+        end
+    end
+    local measure = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormal");
+    measure:Hide();
+    local function TextWidth(text)
+        measure:SetText(addon.LocalizeText(text));
+        return math.ceil(measure:GetStringWidth());
+    end
+    for _, option in pairs(args) do
+        local kind = option.type;
+        if kind == "toggle" or kind == "color" or kind == "range" or kind == "select" then
+            local width = TextWidth(option.name);
+            if kind == "select" then
+                for _, value in pairs(option.values) do
+                    width = math.max(width, TextWidth(value) + 60);
+                end
+                width = math.max(145, width + 14);
+            elseif kind == "range" then
+                width = math.max(130, width + 18);
+            elseif kind == "toggle" then
+                width = width + 24 + 6; -- AceGUI checkbox and label gap
+            else
+                width = math.max(106, width + 42);
+            end
+            option.width = width / 170; -- AceConfigDialog width units
+        end
+    end
+    measure:SetText("");
+    return args;
 end
 
 addon.GetRaidFrameOptions = function(order)
@@ -706,6 +826,14 @@ addon.GetRaidFrameOptions = function(order)
                         set = SetTeammateTrinketOptionAndRefresh,
                     },
                 },
+            },
+
+            buffBars = {
+                order = 1.5,
+                type = "group",
+                name = "Big Buffs",
+                set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
+                args = BuildBuffBarOptions(),
             },
 
             aggroHighlight = {

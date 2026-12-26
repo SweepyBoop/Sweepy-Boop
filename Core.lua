@@ -236,6 +236,38 @@ local defaults = {
             healerBuffHelperOffsetY = 0,
             druidBuffHelperWarning = false,
             evokerBuffHelper = true,
+            buffBar1Scale = 1,
+            buffBar2Scale = 1,
+            buffBorderDefensive = { 0, 1, 0 },
+            buffBorderExternal = { 0, 0, 1 },
+            buffBorderOffensive = { 1, 0, 0 },
+            buffBorderOthers = { 1, 1, 0 },
+            buffBar1Enabled = false,
+            buffBar1MaxIcons = 1,
+            buffBar1Spacing = 2,
+            buffBar1Columns = 4,
+            buffBar1GrowUpward = false,
+            buffBar1Defensive = true,
+            buffBar1External = true,
+            buffBar1Offensive = true,
+            buffBar1Others = true,
+            buffBar1Anchor = "CENTER",
+            buffBar1Direction = "CENTER_HORIZONTAL",
+            buffBar1OffsetX = 0,
+            buffBar1OffsetY = 0,
+            buffBar2Enabled = false,
+            buffBar2MaxIcons = 1,
+            buffBar2Spacing = 2,
+            buffBar2Columns = 4,
+            buffBar2GrowUpward = false,
+            buffBar2Defensive = false,
+            buffBar2External = true,
+            buffBar2Offensive = false,
+            buffBar2Others = false,
+            buffBar2Anchor = "BOTTOMRIGHT",
+            buffBar2Direction = "LEFT",
+            buffBar2OffsetX = -2,
+            buffBar2OffsetY = 2,
             raidFrameDebuffIconsEnabled = false,
             raidFrameDebuffIconCount = 2,
             raidFrameDebuffIconStyle = addon.BIG_DEBUFFS_DEFAULTS.ICON_STYLE,
@@ -351,6 +383,7 @@ if addon.internal then -- Set default for internal version
     defaults.profile.nameplatesEnemy.auraFilterEnabled = true;
     defaults.profile.nameplatesEnemy.showBuffsOnEnemy = true;
     defaults.profile.nameplatesEnemy.bigDebuffsEnabled = true;
+    defaults.profile.raidFrames.buffBar1Enabled = true;
     defaults.profile.raidFrames.raidFrameDebuffIconsEnabled = true;
     defaults.profile.raidFrames.raidFrameTeammateTrinketEnabled = true;
     defaults.profile.arenaFrames.arenaImportantAuraVoiceEnabled = true;
@@ -575,7 +608,7 @@ function SweepyBoop:OnInitialize()
 
     -- Recovered modules run independently of the temporary Mainline gate.
     self:SetupRaidFrameAuraModule();
-    self:SetupRaidFrameDebuffIcons();
+    self:SetupRaidFrameIcons();
     self:SetupRaidFrameTeammateTrinkets();
     self:SetupArenaOffensiveIcons();
     self:SetupArenaImportantAuraVoiceAnnouncements();
@@ -618,7 +651,7 @@ function SweepyBoop:RefreshConfig()
     if addon.PROJECT_MAINLINE then
         addon.FillArenaImportantAuraVoiceCalloutDefaults(self.db.profile.arenaFrames);
         self:RefreshHealerBuffHelper();
-        self:RefreshRaidFrameDebuffIcons();
+        self:RefreshRaidFrameIcons();
         self:RefreshRaidFrameTeammateTrinkets();
         self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();

@@ -76,6 +76,8 @@ local BIG_DEBUFFS_STYLE_TINT = {
     },
 };
 
+addon.RAID_BUFF_BAR_NAMES = { "Primary bar", "Secondary bar" };
+
 addon.BIG_DEBUFFS_DEFAULTS = {
     ENABLED = false,
     SHOW_CROWD_CONTROL = true,
