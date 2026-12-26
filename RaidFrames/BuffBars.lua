@@ -147,6 +147,13 @@ local function ApplyLayout(frame, bar, config, prefix, centerSize)
     end
 end
 
+local function HasEnabledCategory(config, prefix)
+    for _, category in ipairs(categories) do
+        if config[prefix .. category.key] then return true end
+    end
+    return false;
+end
+
 function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
     local config = SweepyBoop.db.profile.raidFrames;
     local bars = frame.sweepyBoopBuffBars;
@@ -154,8 +161,7 @@ function addon.UpdateRaidBuffBars(frame, unit, forceRefresh)
     for i = 1, #addon.RAID_BUFF_BAR_NAMES do
         local prefix = "buffBar" .. i;
         local bar = bars and bars[i];
-        if unit and config[prefix .. "Enabled"] and (config[prefix .. "Defensive"]
-            or config[prefix .. "External"] or config[prefix .. "Offensive"]) then
+        if unit and config[prefix .. "Enabled"] and HasEnabledCategory(config, prefix) then
             if not bar then
                 bars = bars or {};
                 frame.sweepyBoopBuffBars = bars;

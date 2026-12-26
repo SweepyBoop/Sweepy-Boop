@@ -336,6 +336,10 @@ local function BuildBuffBarOptions()
         };
     end
 
+    local descriptions = {
+        Offensive = "Damage cooldowns such as Avenging Wrath and Combustion.",
+        Others = "Healing and mixed-purpose cooldowns such as Tree of Life and Power Infusion.",
+    };
     local anchors = {
         TOPLEFT = "Top Left", TOP = "Top", TOPRIGHT = "Top Right",
         LEFT = "Left", CENTER = "Center", RIGHT = "Right",
@@ -353,13 +357,13 @@ local function BuildBuffBarOptions()
             args[prefix .. category.key] = {
                 order = order + 1 + index, type = "toggle", name = category.name,
                 disabled = Disabled,
-                desc = category.key == "Offensive" and "Important buffs excluding personal and external defensives." or nil,
+                desc = descriptions[category.key],
             };
         end
         local function RowBreak(position)
             return { order = order + position, type = "description", name = "", width = "full", hidden = Disabled };
         end
-        args[prefix .. "IconsBreak"] = RowBreak(5);
+        args[prefix .. "IconsBreak"] = RowBreak(5.5);
         args[prefix .. "MaxIcons"] = {
             order = order + 6, type = "range", name = "Max icons per category",
             min = 1, max = 3, step = 1, hidden = Disabled,
@@ -385,7 +389,7 @@ local function BuildBuffBarOptions()
         };
         args[prefix .. "Columns"] = {
             order = order + 12, type = "range", name = "Columns",
-            min = 1, max = 9, step = 1, hidden = Disabled,
+            min = 1, max = 3 * #addon.RaidBuffCategories, step = 1, hidden = Disabled,
         };
         args[prefix .. "PlacementBreak"] = RowBreak(13);
         args[prefix .. "Anchor"] = {

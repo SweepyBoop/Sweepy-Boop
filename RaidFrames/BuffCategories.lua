@@ -46,24 +46,33 @@ local offensive = {
     [384352] = true, -- Doom Winds
 };
 
--- Share the aura catalog, not the user's voice settings. Externals take precedence.
+local others = {
+    [117679] = true, -- Incarnation: Tree of Life
+    [200183] = true, -- Apotheosis
+    [343818] = true, -- Invoke Chi-Ji
+    [114052] = true, -- Ascendance (Restoration)
+    [363534] = true, -- Rewind
+    [10060] = true, -- Power Infusion
+    [187827] = true, -- Metamorphosis (Vengeance)
+};
+
+-- Explicit raid categories take precedence over the shared aura catalog.
 for _, entry in ipairs(addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUTS) do
     for _, id in ipairs(entry.spellIDs) do
-        if entry.category == "defensive" then
-            defensive[id] = true;
-        elseif entry.category == "offensive" then
-            offensive[id] = true;
+        if not external[id] and not others[id] then
+            if entry.category == "defensive" then
+                defensive[id] = true;
+            elseif entry.category == "offensive" then
+                offensive[id] = true;
+            end
         end
     end
-end
-for id in pairs(external) do
-    defensive[id] = nil;
-    offensive[id] = nil;
 end
 for id in pairs(defensive) do offensive[id] = nil; end
 
 addon.RaidBuffCategories = {
-    { key = "Defensive", name = "Defensive", spellIDs = defensive },
     { key = "External", name = "External Defensive", spellIDs = external },
+    { key = "Defensive", name = "Defensive", spellIDs = defensive },
     { key = "Offensive", name = "Offensive", spellIDs = offensive },
+    { key = "Others", name = "Others", spellIDs = others },
 };
