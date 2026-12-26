@@ -421,6 +421,8 @@ local function BuildBuffBarOptions()
                 width = math.max(145, width + 14);
             elseif kind == "range" then
                 width = math.max(130, width + 18);
+            elseif kind == "toggle" then
+                width = width + 24 + 6; -- AceGUI checkbox and label gap
             else
                 width = math.max(106, width + 42);
             end
