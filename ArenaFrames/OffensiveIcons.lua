@@ -233,15 +233,7 @@ local function EnsureLiveOverlay(index)
     );
     container:Hide();
     container:SetAllPoints(root);
-    container:SetAuraProcessingPolicy(
-        CustomAuraContainerAuraProcessingPolicy.ProcessAura,
-        {
-            displayOnlyDispellableDebuffs = false,
-            ignoreBuffs = false,
-            ignoreDebuffs = true,
-            ignoreDispelDebuffs = true,
-        }
-    );
+    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None);
     container:AddAuraSlot(offensiveAuraSlotKey, offensiveAuraFilter, {
         sortMethod = AuraContainerSortMethod.ImportantOnly,
         sortDirection = AuraContainerSortDirection.Normal,
@@ -887,15 +879,7 @@ local function CreateStandaloneContainer(parent)
     );
     container:Hide();
     container:SetResizeBounds(baseIconSize, baseIconSize);
-    container:SetAuraProcessingPolicy(
-        CustomAuraContainerAuraProcessingPolicy.ProcessAura,
-        {
-            displayOnlyDispellableDebuffs = false,
-            ignoreBuffs = false,
-            ignoreDebuffs = true,
-            ignoreDispelDebuffs = true,
-        }
-    );
+    container:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None);
     container.sweepyBoopDecorations = {};
     container:AddAuraGroup(offensiveAuraGroupKey, offensiveAuraFilter, {
         maxFrameCount = Clamp(
