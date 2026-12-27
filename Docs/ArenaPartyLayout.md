@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): pet-frame timing probe ready for match 3.** Samples #3 and #4 in match 2 showed pet events but no later player-member notifications. Next: collect `/sblayout` with the new pet and completion markers. No custom bindings tested yet.
+**Status (2026-12-27): four locked layouts, zero subsequent pet-frame signals, one resize, four layout completions.** Do not rely on pet or resize callbacks alone. Next: test actual binding loss with a reversible player-last prototype, no in-combat writes. Completion post-hooks are diagnostic only.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -43,7 +43,8 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 - [x] Extend read-only trace with caller hints and signals on both sides of layout. Lua 5.1 mocks verified event ordering, time window, bounded output, unavailable stack, reset and hook reuse.
 - [x] Collect extended traces in a second live match. Player-member callbacks alone did not cover the two visible traces.
 - [x] Added pet-frame and completion markers. Lua 5.1 mocks verified ordering, deduplication, timeout, reset, disable and 100-layout burst.
-- [ ] Collect match 3 and compare `pet-frame` with `locked`; inspect the final layout of each visible burst before choosing a candidate.
+- [x] Collect match 3 (no locked samples).
+- [x] Compare pet-frame signals to locked layouts: 0/4. Sample #3 shows pet attributes before layout and another layout during roster processing. Final sample detail not visible; no reliable late secure callback established.
 
 ### Match 3 trace key
 
@@ -110,3 +111,5 @@ One row per run. Include a trace excerpt or path for failures. Mark scenarios no
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 / build not recorded | Arena, bracket and settings not recorded | 5 combat entries; visible locked 2, unlocked 0; hidden 0, unknown 0 | First locked call 14.11 s after `PLAYER_REGEN_DISABLED` (last tracked event, not proven cause). No custom anchors installed. | Not tested | Native layout runs during lockdown. Test binding loss before choosing a repair trigger. |
 | 2026-12-27 / build not recorded | Arena, extended probe | 3 combat entries; visible locked 4, unlocked 0; hidden 0, unknown 0 | Screenshots show #3 and #4 only: both `TryUpdate`, 5/5 watched, `raid:pet,pet` after layout; #3 also sees #4 within 250 ms. No member signals after either. | No custom anchors | Pet-related burst likely. Event post-hooks are not secure repair triggers. Check actual binding loss and pet-frame timing. |
+| 2026-12-27 / build not recorded | Arena, pet-frame probe | 2 combat entries; visible locked 0, unlocked 10; hidden 0, unknown 0 | Pet-frame, size and layout-end all 0; no eligible locked samples. | No custom anchors | Repeat with the same probe; callback timing inconclusive. |
+| 2026-12-27 / build not recorded | Arena, pet timing follow-up | 4 combat entries; visible locked 4, unlocked 2; hidden 0, unknown 0 | Pet-frame 0/4, size 1/4, layout-end 4/4. #3 TryUpdate: 5/5 members and 5/5 pets watched; p3–p5 unit notifications precede layout, then layout-end, refresh-end, raid:roster, another layout, layout-end, refresh-end, party:roster, roster. | No custom anchors | Neither pet callbacks nor size changes cover these passes. Test actual anchor persistence next. |
