@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): visible native layouts confirmed during combat lockdown.** Two locked calls in the first live sample. Next: test player-last anchor persistence with in-combat repair disabled. Capture actual member bindings before and after native layout and on the next frame.
+**Status (2026-12-27): two visible native layouts confirmed during lockdown.** Extended read-only probe ready for a second match. Next: collect `/sblayout` traces to identify the native refresh path and whether member notifications follow layout. No custom bindings yet.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -40,6 +40,8 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 - [x] Trace Blizzard's member assignment, layout and secure wrapper paths.
 - [x] Add internal read-only layout counter. Lua 5.1 mock test: 100 locked callbacks produced one automatic alert; checked filtering, reset, late loading and disable.
 - [x] Collect read-only counts in a live match.
+- [x] Extend read-only trace with caller hints and signals on both sides of layout. Lua 5.1 mocks verified event ordering, time window, bounded output, unavailable stack, reset and hook reuse.
+- [ ] Collect extended traces in a second live match before selecting repair candidates.
 - [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
@@ -53,6 +55,16 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 3. Type `/sblayout` after the match, before reloading. Save the summary and bracket. `/sblayout reset` starts a fresh sample; `/sblayout off` stops counting but keeps results. The post-hook remains inert until re-enabled or reloaded.
 
 `Internal/ArenaPartyLayoutProbe.lua` post-hooks `CompactRaidGroup_UpdateLayout` for `CompactPartyFrame` only in arenas. No polling, anchor reads or layout writes. `locked > 0` confirms the native positioning path ran during visible lockdown, not that any custom binding was lost. `locked = 0` means none observed; check for combat entries and visible unlocked calls as positive controls. Missing controls, unknown visibility or a waiting hook make negative results inconclusive. Hidden/unknown totals include both combat states.
+
+## Reading the extended trace
+
+`Blizzard_CompactRaidFrames/Blizzard_CompactRaidFrameContainer.lua:61–74,206–208` calls `TryUpdate` for roster, qualifying pet, world and LFG events; `TryUpdate` calls `CompactPartyFrame:RefreshMembers()`. The probe's own event listener can run later, so the previous event alone cannot tell us why a layout ran.
+
+Save all summary lines before reload. We retain the first and latest two visible locked calls. Each line shows a best-effort stack hint (`?` if unavailable), watched member frames / total frames, and observations within 250 ms on either side of the member layout post-hook. The outer party layout can still be positioning pets at this point.
+
+- `m1.unit`, `m1+`, `m1-`: member 1 unit-attribute notification, show or hide. No unit values read. Only observations to the right of `> layout >` are later candidates. Hooks are installed outside lockdown; incomplete coverage makes missing signals inconclusive.
+- `raid:pet` or `party:roster`: the corresponding Blizzard frame's event script just returned. Plain `pet`, `roster`, `lfg`, etc. mark the probe's own event delivery. Several markers may describe the same event. `layout` in a window marks another locked layout. `-` means no signal and `...` means truncated.
+- These are ordinary post-hooks, not secure execution. Neither timing nor the stack hint proves causation, secure eligibility, or anchor loss. There is no polling, secure wrapping, positioning or attribute modification.
 
 ## Phase 1: does the binding survive lockdown?
 
