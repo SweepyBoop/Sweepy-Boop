@@ -1,0 +1,89 @@
+# Arena party layout — design and validation plan
+
+**Status (2026-12-27): read-only probe ready in the internal Retail build.** No frame movement or in-game results yet. Next: collect `/sblayout` counts in arena before implementing custom bindings.
+
+**Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
+
+Update this file with each implementation change and test session. Check off only verified work, append observations with the client build, and revise the next step when the evidence changes.
+
+## Scope and invariants
+
+Retail, friendly Blizzard raid-style party frames in 2v2, 3v3 and Solo Shuffle. Not enemy arena frames, full raid groups, or replacement unit buttons. First experiment: vertical, player last, teammate order by party index. Later: horizontal, player first/middle and optional healer priority among teammates.
+
+- Blizzard owns member identity, click actions, auras, visibility, size and roster events. Never set `unit`, replace `flowSortFunc`, reparent members or reorder Blizzard's arrays.
+- SweepyBoop owns only slot geometry and the mapping from unit token to slot. No sorting engine, proxy roster, fabricated state transitions or event reordering.
+- Never move protected frames from ordinary Lua during lockdown, including timers and post-hooks. Recheck `InCombatLockdown()` at the write, not just when scheduling it.
+- If the roster is incomplete, duplicated, inaccessible or unsupported, do not apply a partial permutation. Defer changes until a valid out-of-combat refresh. Never use a stale role decision for a new round.
+
+## Blizzard contracts and build-specific observations
+
+Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below are relative to `Interface/AddOns/`. Internal mixins and fields are observations, not stable API promises; recheck on client updates.
+
+| Source | Observation and design consequence |
+| --- | --- |
+| `Blizzard_UnitFrame/Shared/CompactPartyFrame.lua:1–37,148–181,201–212` | The party frame is created on demand. `GROUP_ROSTER_UPDATE` calls `RefreshMembers`, which assigns units before calling `updateLayoutFunc`. Discover members at runtime; never assume Member1 means player. A unit change can fire too early to repair layout. |
+| `Blizzard_EditMode/Shared/EditModeSystemTemplates.lua:1630–1637` | Edit Mode selects Blizzard's comparator. Leave that path intact. |
+| `Blizzard_UnitFrame/Shared/CompactRaidGroup.lua:95–160` | The first member is offset below the title; later members chain to their predecessors. Layout can rewrite points without changing units. The border depends on endpoint frames. |
+| `Blizzard_UnitFrame/Shared/CompactPartyFrame.lua:66–146` | Pet anchors depend on the border or first/last visible member. Moving members can break pet placement even if player order is correct. |
+| `Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua:405–413` | Secure wrappers include `OnShow`, `OnHide`, `OnAttributeChanged`. None promises a callback after the final layout write. `hooksecurefunc` observes a call; it does not grant secure execution. |
+
+## Design: three fixed destinations
+
+1. **Geometry.** Outside lockdown create up to three persistent, noninteractive anchors relative to `CompactPartyFrame`, never relative to a member. Match the native first point, title offset, member dimensions, scale and growth direction. Recalculate only when geometry changes. Do not read back a previously customized layout as the native baseline.
+2. **Policy.** Resolve a complete one-to-one assignment from the current roster before moving anything. For player last: 2v2 `party1 → 1, player → 2`; 3v3 `party1 → 1, party2 → 2, player → 3`. Middle applies only to 3v3. Role priority must have a deterministic party-index fallback when roles are unknown.
+3. **Binding.** Match existing members by their actual unit token. Check the current point against the expected slot and change only mismatches. Keep bindings independent of member order. Validate border endpoints and pet anchors separately; do not ship combinations that overlap or clip.
+4. **Lifecycle.** Reconcile on world entry, roster/role changes, round transitions, Edit Mode changes and `PLAYER_REGEN_ENABLED`. Coalesce ordinary refreshes after Blizzard finishes, guard against recursion, and check instance, visibility and lockdown again. On disable or exit, relinquish bindings and restore current native layout outside lockdown; verify the restoration path against the live build. Cancel stale scheduled work.
+5. **Conditional secure repair.** Only if testing demonstrates a reset: configure a secure handler, frame references and a validated assignment outside lockdown. A restricted snippet may rebind known members to existing slots, never recompute policy. Test real state transitions or member wrappers against the observed reset sequence. If no supported trigger occurs after the final write, defer until combat ends and document the limitation. Do not claim continuous enforcement.
+
+## Milestones
+
+- [x] Trace Blizzard's member assignment, layout and secure wrapper paths.
+- [x] Add internal read-only layout counter. Lua 5.1 mock test: 100 locked callbacks produced one automatic alert; checked filtering, reset, late loading and disable.
+- [ ] Collect read-only counts in a live match.
+- [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
+- [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
+- [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
+- [ ] If needed, prove a secure repair trigger and repeat the failing case with repair enabled.
+- [ ] Confirm correct click targets and no attributable blocked actions or taint; remove or disable diagnostics by default.
+
+## Phase 0: read-only in-game check (available now)
+
+1. Load the updated internal Retail addon, enable raid-style party frames and type `/sblayout on` before entering arena. The probe is off after reload. No other addon changes are required.
+2. Play normally through actual combat. If convenient, include a pet change and a Shuffle round transition. Only the first visible locked layout prints automatically. The reported last event is context, not a proven cause.
+3. Type `/sblayout` after the match, before reloading. Save the summary and bracket. `/sblayout reset` starts a fresh sample; `/sblayout off` stops counting but keeps results. The post-hook remains inert until re-enabled or reloaded.
+
+`Internal/ArenaPartyLayoutProbe.lua` post-hooks `CompactRaidGroup_UpdateLayout` for `CompactPartyFrame` only in arenas. No polling, anchor reads or layout writes. `locked > 0` confirms the native positioning path ran during visible lockdown, not that any custom binding was lost. `locked = 0` means none observed; check for combat entries and visible unlocked calls as positive controls. Missing controls, unknown visibility or a waiting hook make negative results inconclusive. Hidden/unknown totals include both combat states.
+
+## Phase 1: does the binding survive lockdown?
+
+**Not runnable until the prototype exists.** A stock-UI match alone cannot prove that custom anchors survive. First run with no other layout addons, raid-style party frames enabled, vertical orientation, and a native order visibly different from player-last. Record the client build, Edit Mode sort, pet/border settings and bracket. Enable Lua errors (`/console scriptErrors 1`); for taint diagnosis use `/console taintLog 1`, reload, inspect `Logs/taint.log` and restore prior settings afterward.
+
+### What the prototype must record
+
+Use a bounded, read-only trace. Record timestamp, event/phase, lockdown flag, member index, readable unit token, expected slot, actual relative anchor and match/mismatch. Record inaccessible values as unknown; never branch on secret values. Observe `RefreshMembers` and `CompactRaidGroup_UpdateLayout` for the party container, then sample again next frame. Include visibility/unit changes, combat transitions and a low-rate comparison while testing so a silent reset is detectable. Log changes rather than every frame. Capture the last state **before** post-combat reconciliation. A visual screenshot alone cannot establish callback order.
+
+### Player checklist
+
+| Step | Action | Pass condition |
+| --- | --- | --- |
+| 1. Baseline | In preparation, note the native order, enable the prototype and confirm player-last. Click each member and compare the target to the displayed teammate. | Two or three unique slots, matching click targets, no gaps. If not, fix the baseline before testing combat. |
+| 2. Lockdown | Let gates open, then actually enter combat. Check order during combat, not only after it ends. | Trace confirms lockdown and all members remain attached to their intended slots. Gates opening alone is not proof. |
+| 3. Layout stress | With a pet class, summon/dismiss a pet where possible during combat. Observe deaths, visibility changes and any natural roster refresh. | No snap-back, overlap, detached border or displaced pet. Note which events actually occurred; an unobserved reset path is untested. |
+| 4. Recovery | Leave combat, then compare the trace immediately before and after reconciliation. | A repair at combat end must not mask an earlier failure. |
+| 5. Shuffle | Check each new preparation roster and the next combat, including changed teammates. | Player stays last, current teammates occupy the correct slots, no previous-round mapping leaks. |
+| 6. Restore | Disable out of combat, re-enable, leave arena and check normal party layout. Repeat with horizontal layout and border/pets on and off once supported. | Native order, spacing, border, pets and clicks return without reload. No new addon-attributable errors or blocked actions. |
+
+### Interpret the result
+
+- **Bindings persist through a confirmed in-combat layout pass:** keep the simpler out-of-combat design for that case. No layout pass observed means inconclusive for resets, not a pass for that path.
+- **Bindings reset during lockdown:** save the first mismatch and preceding/following callbacks. Test whether a supported secure trigger fires *after* the last native point write. Repeat with repair enabled and compare traces.
+- **Bindings match but order is wrong:** inspect unit reassignment or stale policy. A positioning retry alone will not fix it.
+- **No reliable late trigger:** explicitly limit support to preparation and post-combat reconciliation. Do not introduce polling writes or synthetic drivers.
+
+## Test log
+
+One row per run. Include a trace excerpt or path for failures. Mark scenarios not exercised as untested.
+
+| Date / build | Bracket / settings | Lockdown + native layout observed? | First mismatch / trigger order | Visuals, clicks, taint | Decision / next step |
+| --- | --- | --- | --- | --- | --- |
+| — | Not run | — | — | — | Collect `/sblayout` counts first |
