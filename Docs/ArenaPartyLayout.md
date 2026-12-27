@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): two visible native layouts confirmed during lockdown.** Extended read-only probe ready for a second match. Next: collect `/sblayout` traces to identify the native refresh path and whether member notifications follow layout. No custom bindings yet.
+**Status (2026-12-27): second match points to pet-related refreshes.** Samples #3 and #4 show `TryUpdate` and `UNIT_PET` markers without a subsequent player-member notification. Next: test whether a player-last binding survives a pet refresh; observe pet-frame show/hide and unit notifications separately from player members. No custom bindings tested yet.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -41,7 +41,8 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 - [x] Add internal read-only layout counter. Lua 5.1 mock test: 100 locked callbacks produced one automatic alert; checked filtering, reset, late loading and disable.
 - [x] Collect read-only counts in a live match.
 - [x] Extend read-only trace with caller hints and signals on both sides of layout. Lua 5.1 mocks verified event ordering, time window, bounded output, unavailable stack, reset and hook reuse.
-- [ ] Collect extended traces in a second live match before selecting repair candidates.
+- [x] Collect extended traces in a second live match. Player-member callbacks alone did not cover the two visible traces.
+- [ ] During the binding test, log real pet-frame callbacks separately and check their order relative to the last layout in each burst.
 - [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
@@ -99,3 +100,4 @@ One row per run. Include a trace excerpt or path for failures. Mark scenarios no
 | Date / build | Bracket / settings | Lockdown + native layout observed? | First mismatch / trigger order | Visuals, clicks, taint | Decision / next step |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-27 / build not recorded | Arena, bracket and settings not recorded | 5 combat entries; visible locked 2, unlocked 0; hidden 0, unknown 0 | First locked call 14.11 s after `PLAYER_REGEN_DISABLED` (last tracked event, not proven cause). No custom anchors installed. | Not tested | Native layout runs during lockdown. Test binding loss before choosing a repair trigger. |
+| 2026-12-27 / build not recorded | Arena, extended probe | 3 combat entries; visible locked 4, unlocked 0; hidden 0, unknown 0 | Screenshots show #3 and #4 only: both `TryUpdate`, 5/5 watched, `raid:pet,pet` after layout; #3 also sees #4 within 250 ms. No member signals after either. | No custom anchors | Pet-related burst likely. Event post-hooks are not secure repair triggers. Check actual binding loss and pet-frame timing. |
