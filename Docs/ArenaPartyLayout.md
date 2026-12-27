@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): read-only probe ready in the internal Retail build.** No frame movement or in-game results yet. Next: collect `/sblayout` counts in arena before implementing custom bindings.
+**Status (2026-12-27): visible native layouts confirmed during combat lockdown.** Two locked calls in the first live sample. Next: test player-last anchor persistence with in-combat repair disabled. Capture actual member bindings before and after native layout and on the next frame.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -39,7 +39,7 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 
 - [x] Trace Blizzard's member assignment, layout and secure wrapper paths.
 - [x] Add internal read-only layout counter. Lua 5.1 mock test: 100 locked callbacks produced one automatic alert; checked filtering, reset, late loading and disable.
-- [ ] Collect read-only counts in a live match.
+- [x] Collect read-only counts in a live match.
 - [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
@@ -86,4 +86,4 @@ One row per run. Include a trace excerpt or path for failures. Mark scenarios no
 
 | Date / build | Bracket / settings | Lockdown + native layout observed? | First mismatch / trigger order | Visuals, clicks, taint | Decision / next step |
 | --- | --- | --- | --- | --- | --- |
-| — | Not run | — | — | — | Collect `/sblayout` counts first |
+| 2026-12-27 / build not recorded | Arena, bracket and settings not recorded | 5 combat entries; visible locked 2, unlocked 0; hidden 0, unknown 0 | First locked call 14.11 s after `PLAYER_REGEN_DISABLED` (last tracked event, not proven cause). No custom anchors installed. | Not tested | Native layout runs during lockdown. Test binding loss before choosing a repair trigger. |
