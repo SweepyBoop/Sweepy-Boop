@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): second match points to pet-related refreshes.** Samples #3 and #4 show `TryUpdate` and `UNIT_PET` markers without a subsequent player-member notification. Next: test whether a player-last binding survives a pet refresh; observe pet-frame show/hide and unit notifications separately from player members. No custom bindings tested yet.
+**Status (2026-12-27): pet-frame timing probe ready for match 3.** Samples #3 and #4 in match 2 showed pet events but no later player-member notifications. Next: collect `/sblayout` with the new pet and completion markers. No custom bindings tested yet.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -42,7 +42,16 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 - [x] Collect read-only counts in a live match.
 - [x] Extend read-only trace with caller hints and signals on both sides of layout. Lua 5.1 mocks verified event ordering, time window, bounded output, unavailable stack, reset and hook reuse.
 - [x] Collect extended traces in a second live match. Player-member callbacks alone did not cover the two visible traces.
-- [ ] During the binding test, log real pet-frame callbacks separately and check their order relative to the last layout in each burst.
+- [x] Added pet-frame and completion markers. Lua 5.1 mocks verified ordering, deduplication, timeout, reset, disable and 100-layout burst.
+- [ ] Collect match 3 and compare `pet-frame` with `locked`; inspect the final layout of each visible burst before choosing a candidate.
+
+### Match 3 trace key
+
+`p1+`, `p1-`, `p1.unit` are show, hide and unit notifications on a real Blizzard pet frame, unlike `pet` (event only). `pets N/M` is hook coverage, not visible pets. `size` marks party `OnSizeChanged`; `layout-end` marks return from the cached `updateLayoutFunc` after pet positioning; `refresh-end` marks return from `RefreshMembers`. Size and completion markers are observational only, not secure repair callbacks.
+
+`followed by` counts visible locked layouts with each signal at least once while still locked, within 250 ms and before the next party layout, including layouts omitted from the three detail lines. Detailed windows may overlap. Compare counts against `locked`, not combat entries. A zero pet-frame count with full coverage and positive layout-end counts argues against relying on pet-frame callbacks alone.
+### Remaining milestones
+
 - [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
