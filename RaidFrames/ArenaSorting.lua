@@ -390,20 +390,14 @@ end
 if not addon.internal then return end
 
 SLASH_SBPLAYERLAST1 = "/sbplacement";
-SlashCmdList.SBPLAYERLAST = function(msg)
-    msg = strtrim(msg):lower();
-    if msg == "" or msg == "status" then
-        Print(reason .. (active and (" | now: " .. Sample("status")) or ""));
-        if history then history.Report(Print) end
-        if not stats.applied then return end
+SlashCmdList.SBPLAYERLAST = function()
+    Print(reason .. (active and (" | now: " .. Sample("status")) or ""));
+    if stats.applied then
         Print(("applied %d | lost at locked layout %d/%d | lost next frame %d/%d | unreadable layouts %d"):format(
             stats.applied, stats.lost, stats.layouts, stats.persisted, stats.checked, stats.unreadable or 0));
         for _, key in ipairs({ "first", "immediate", "nextFrame", "exit" }) do
             if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
         end
-    elseif history and msg:match("^%d+$") then
-        history.Report(Print, tonumber(msg));
-    else
-        Print("/sbplacement for summary, /sbplacement 2 for round 2. Configure under Raid frames > Sorting.");
     end
+    if history then history.Report(Print) end
 end;

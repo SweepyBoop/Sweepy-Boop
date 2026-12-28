@@ -150,21 +150,15 @@ function history.State()
     return not wasInside and inside;
 end
 
-function history.Report(output, id)
+function history.Report(output)
     for _, r in ipairs(rounds) do
-        if not id or r.id == id then
-            output(("R%d%s want:%s prep:%s enter:%s layout:%s>%s exit:%s first:%s lost:%d/%d slots:%s recover:%s combats:%d"):format(
-                r.id, r.incomplete and "?" or "", r.want or "?", r.prep or "-", r.enter or "-",
-                r.layout or "-", r.next or "-", r.exit or "-", r.first or "-", r.losses, r.layouts, r.slots or "?",
-                r.recovery or "-", r.entries));
-            if id then
-                for i, line in ipairs(r.trace) do
-                    if i == 2 and r.truncated then output("... earlier transitions omitted ...") end
-                    output(line);
-                end
-                return;
-            end
+        output(("R%d%s want:%s prep:%s enter:%s layout:%s>%s exit:%s first:%s lost:%d/%d slots:%s recover:%s combats:%d"):format(
+            r.id, r.incomplete and "?" or "", r.want or "?", r.prep or "-", r.enter or "-",
+            r.layout or "-", r.next or "-", r.exit or "-", r.first or "-", r.losses, r.layouts, r.slots or "?",
+            r.recovery or "-", r.entries));
+        for i, line in ipairs(r.trace) do
+            if i == 2 and r.truncated then output("... earlier transitions omitted ...") end
+            output("R" .. r.id .. " " .. line);
         end
     end
-    if id then output("No recorded round " .. id .. ". Use /sbplacement to list rounds.") end
 end
