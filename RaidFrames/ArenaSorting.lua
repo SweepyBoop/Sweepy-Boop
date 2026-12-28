@@ -182,7 +182,7 @@ local function Inspect(plan)
     return result, table.concat(detail, " ");
 end
 
-local function Sample(phase)
+local function Sample(phase, pass)
     local ok, result, detail = pcall(Inspect, active);
     if not ok then result, detail = "unknown", "unreadable" end
     local entry = ("%.2f %s %s %s %s"):format(GetTime(), phase, InCombatLockdown() and "locked" or "free", result, detail);
@@ -193,7 +193,9 @@ local function Sample(phase)
     if phase == "next" then stats.nextFrame = entry end
     if phase == "exit" then stats.exit = entry end
     if result ~= "ok" and not stats.first then stats.first = entry end
-    if history and phase ~= "apply" and phase ~= "status" then history.Sample(phase, active, slots, result, detail) end
+    if history and phase ~= "apply" and phase ~= "status" then
+        return result, history.Sample(phase, active, slots, result, detail, pass);
+    end
     return result;
 end
 
@@ -319,11 +321,15 @@ local function OnLayout(frame)
     if not addon.internal or not active or not Arena() then return end
     local plan, run = active, stats;
     run.layouts = run.layouts + 1;
-    local lost = Sample("layout") == "lost";
+    local immediate, pass = Sample("layout");
+    local lost = immediate == "lost";
     if lost then run.lost = run.lost + 1 end
     RunNextFrame(function()
-        if not enabled or active ~= plan or stats ~= run or not Arena() then return end
-        local result = Sample("next");
+        if not enabled or active ~= plan or stats ~= run or not Arena() then
+            if pass then pass.skipped = "plan, session or arena changed" end
+            return;
+        end
+        local result = Sample("next", pass);
         if lost then
             run.checked = run.checked + 1;
             if result == "lost" then run.persisted = run.persisted + 1 end

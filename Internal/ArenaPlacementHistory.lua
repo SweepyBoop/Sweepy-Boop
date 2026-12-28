@@ -36,7 +36,7 @@ local function StartRun()
     local arena, _, _, _, _, _, _, instanceID = GetInstanceInfo();
     rounds, serial, inside = {}, 0, true;
     run = {
-        schema = 2, started = started, startedLocal = Timestamp(started),
+        schema = 3, started = started, startedLocal = Timestamp(started), passes = {},
         arena = arena, instanceID = instanceID, mode = "Arena",
         version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
@@ -141,6 +141,14 @@ end
 
 local phaseKey = { prep = "P", ready = "V", enter = "E", layout = "L", next = "N", exit = "X", before = "B", reapply = "R" };
 
+local function MatchPhase()
+    local state = C_PvP.GetActiveMatchState();
+    for name, value in pairs(Enum.PvPMatchState) do
+        if state == value then return name end
+    end
+    return "Unknown";
+end
+
 local function Trace(r, phase, row, order, result, detail)
     local elapsed = GetTime() - r.start;
     local changed = order ~= r.lastOrder or r.goal ~= r.lastGoal or result ~= r.lastResult
@@ -156,8 +164,8 @@ local function Trace(r, phase, row, order, result, detail)
             r.pending = nil;
         end
     end
-    local line = ("%s +%.3fs %s %s %s %s"):format(Timestamp(), elapsed, phase, InCombatLockdown() and "locked" or "free",
-        order or "?", result or "-");
+    local line = ("%s +%.3fs %s %s %s %s %s"):format(Timestamp(), elapsed, MatchPhase(), phase,
+        InCombatLockdown() and "locked" or "free", order or "?", result or "-");
     if detail then
         line = line .. " | " .. detail;
         r.lastDetail = detail;
@@ -167,10 +175,27 @@ local function Trace(r, phase, row, order, result, detail)
     r.lastOrder, r.lastGoal, r.lastResult = order, r.goal, result;
 end
 
-local function Observe(phase, plan, slots, result, detail)
+local function Observe(phase, plan, slots, result, detail, pass)
     local r = Sync();
+    local ok, row, order = pcall(VisibleOrder, plan);
+    if not ok or not row then row, order = "?", nil end
+    -- Preserve every locked pass, even between rounds or in a same-frame burst.
+    if inside and (phase == "layout" or phase == "next") then
+        local sample = {
+            at = Timestamp(), tick = GetTime(), state = MatchPhase(), locked = not not InCombatLockdown(),
+            round = r and r.id, row = row, order = order, binding = result, anchors = detail,
+            expected = r and r.goal, plan = plan and ExpectedOrder(plan),
+        };
+        if phase == "layout" then
+            pass = { immediate = sample };
+            run.passes[#run.passes + 1] = pass;
+        elseif pass then
+            pass.followup = sample;
+            if pass.immediate.round ~= sample.round then return end
+        end
+    end
     if not r and phase == "exit" then r = current end
-    if not r then return end
+    if not r then return pass end
     if phase == "ready" or phase == "apply" then
         r.want = plan.expected;
         local config = SweepyBoop.db.profile.raidFrames;
@@ -185,8 +210,6 @@ local function Observe(phase, plan, slots, result, detail)
         result = "ok";
         if phase == "apply" then phase = r.enter and "reapply" or "prep" end
     end
-    local ok, row, order = pcall(VisibleOrder, plan);
-    if not ok or not row then row, order = "?", nil end
     if phase == "before" and (not r.goal or order == r.lastOrder) then return end
     if phase == "ready" or phase == "prep" then
         if not r.enter then r.prep = row end
@@ -203,11 +226,13 @@ local function Observe(phase, plan, slots, result, detail)
         r.exit = row;
     end
     Trace(r, phase, row, order, result, detail);
+    return pass;
 end
 
 function history.Sample(...)
-    local ok = pcall(Observe, ...);
-    if not ok and current then current.incomplete = true end
+    local ok, pass = pcall(Observe, ...);
+    if ok then return pass end
+    if current then current.incomplete = true end
 end
 
 function history.State(enabled)
