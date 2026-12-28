@@ -389,6 +389,21 @@ end
 
 if not addon.internal then return end
 
+SLASH_SBPLACEMENTCLEAR1 = "/sbclear";
+SlashCmdList.SBPLACEMENTCLEAR = function(msg)
+    if Arena() then Print("Leave the arena before pruning placement history."); return end
+    msg = strtrim(msg):lower();
+    local keep = tonumber(msg:match("^keep%s+([1-9]%d*)$"));
+    if msg == "confirm" then keep = 0 end
+    if not keep then
+        Print(("%d saved visits in this profile. /sbclear confirm clears all; /sbclear keep 5 keeps the newest 5."):format(history.Prune()));
+        return;
+    end
+    local removed, remaining, latest = history.Prune(keep);
+    stats = latest or {};
+    Print(("Placement history: removed %d visits, kept %d in this profile."):format(removed, remaining));
+end;
+
 SLASH_SBPLAYERLAST1 = "/sbplacement";
 SlashCmdList.SBPLAYERLAST = function()
     if not stats.applied or stats.applied == 0 then
