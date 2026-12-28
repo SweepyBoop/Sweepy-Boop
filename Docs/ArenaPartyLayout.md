@@ -1,16 +1,20 @@
 # Arena party layout: engineering handoff
 
-**2026-12-28 · Retail · code reviewed at `e25db3b`**
+**2026-12-28 · Retail · decision: accept temporary displacement after a round ends.**
 
-SweepyBoop positions Blizzard's existing vertical raid-style **friendly party** frames outside combat. A player confirmed the intended placement in two consecutive Solo Shuffle rounds after the roster and sizing fixes. A later round showed the player at the top instead of the expected middle. **Anchor loss is now confirmed:** 28/28 locked passes lost bindings and 28/28 follow-ups still showed loss. The trace is cumulative, not tied to round 2. There is no in-combat repair controller.
+SweepyBoop positions Blizzard's existing vertical raid-style friendly party frames outside combat. The goal is correct order when players can act. A temporary swap in `PostRound` or `Complete` needs no fix, even if lockdown persists. Let the existing event-driven layout restore the configured order before the next round. Do not add in-combat repair solely to preserve anchors between rounds.
 
-## Next experiment: separate active play from round transitions
+The latest phase-aware Shuffle log (Maldraxxus Coliseum) recorded six locked resets: two in `PostRound`, four in `StartUp` and none in `Engaged`. All three observed combat entries had the player in the configured middle row. This explains the reported post-round symptom without establishing that active play is immune to resets.
+
+## When to reopen the investigation
+
+Investigate if the order is wrong when play begins, changes during active gameplay, or fails to recover for the next round. A death report or an anchor-loss count alone is not enough: check the match phase and actual visible order. A preparation delay that resolves before play begins is not a gameplay failure.
 
 Schema 3 stores each observed locked layout with an active plan in `run.passes`, even during PostRound, Complete or Inactive. Each `immediate` and `followup` has a timestamp, client tick, Blizzard match `state`, lockdown flag, observed round (absent between rounds), visible row/order, binding result, anchor details, current round goal (`expected`) and bound plan order (`plan`). `skipped` indicates a stale follow-up. Repeated calls may share a deferred frame. Check `#passes` against `stats.layouts`; round totals intentionally omit transitions.
 
 Prioritize readable **Engaged** order mismatches persisting into an Engaged follow-up, failed preparation, and mismatches at entry or after recovery. Treat unknown samples as inconclusive. Check for a valid current goal before comparing: a previous plan may remain at a round boundary. Record every phase, not just Engaged. Do not infer death from match state alone.
 
-The first persisted six-round run confirmed correct final prep and first combat-entry rows in all six rounds. Round 3’s exit mismatch was sampled four seconds after the recorded end. Only 12 of 24 locked passes reached round counters: `Sync` returns no round in PostRound, Complete and Inactive. Capture phase and timestamp for every locked pass and its deferred sample, including transitions, without labeling an old roster as the new round. Correlate visible displacement with active play rather than assuming lockdown means the round is live.
+### Reproduction steps if gameplay is affected
 
 1. Enable vertical raid-style party frames. Under **Raid frames → Sorting**, select an order visibly different from Blizzard's. Use Bottom for the original baseline or Middle for 3v3/Shuffle. Start without other frame movers. Record the client build, addon revision, bracket, Edit Mode sort, player position, sort mode, border and pet settings.
 2. During preparation, check the visible player row and click targets. Optionally use `/sbplacement` to confirm a nonzero application count. If placement never applied, diagnose that first; there is nothing to test for persistence yet.
@@ -23,7 +27,8 @@ The first persisted six-round run confirmed correct final prep and first combat-
 | No active plan, no locked pass (`0/0`), unreadable sample or missing follow-up | Inconclusive. Get a valid baseline or repeat the unobserved case. |
 | Readable bindings and correct units survive a confirmed locked pass | Keep the out-of-combat design for that case. Do not generalize to untested paths. |
 | Immediate loss but intact next frame | Check for a burst of writes and visible flicker. Do not equate a transient mismatch with persistent displacement. |
-| Loss persists on the next frame | Save the first mismatch and surrounding callbacks. Establish which write was last before evaluating a repair trigger. |
+| Loss persists after a round or during early setup only | Accept if the configured order returns before play resumes. No repair work. |
+| Visible order is wrong during `Engaged` and still wrong on an `Engaged` follow-up | Save the first mismatch and surrounding callbacks. Establish which write was last before evaluating a repair trigger. |
 | Anchors match but the order is wrong | Check current unit tokens, player identity, visibility and policy. Reapplying stale bindings will not fix reassignment. |
 
 ## Where to work
@@ -119,7 +124,7 @@ The former `/sblayout` probe is no longer loaded. This key explains the historic
 - [ ] Verify a preparation reload and a full Shuffle rotation with changing teammates, no stale assignments and the configured player row. Confirm a reload that starts locked defers placement until combat ends.
 - [ ] Check every visible click target, Hidden and its restoration, role/name ordering, pet and border settings on/off, profile changes, disable/re-enable, arena exit and horizontal no-op. Verify normal party geometry returns without a reload.
 - [ ] Check Lua errors and blocked actions. If needed, note prior values, use `/console scriptErrors 1` and `/console taintLog 1`, reload, reproduce, inspect `Logs/taint.log` and restore prior settings. If the display breaks, disable sorting and reload outside combat. Keep diagnostics out of public gameplay.
-- [ ] **Only if persistent loss is demonstrated:** validate a genuine secure trigger after the final native write and verify restricted anchor eligibility. Configure any handler, references and complete assignment outside combat; restrict its job to rebinding known members, not computing policy. Compare the same failing case before and after. Without a reliable trigger, document the preparation/post-combat limitation rather than claiming continuous enforcement.
+- [ ] **Only if persistent visible displacement during active gameplay is demonstrated:** validate a genuine secure trigger after the final native write and verify restricted anchor eligibility. Configure any handler, references and complete assignment outside combat; restrict its job to rebinding known members, not computing policy. Compare the same failing case before and after. Without a reliable trigger, document the preparation/post-combat limitation rather than claiming continuous enforcement.
 
 ## Test log
 
@@ -139,5 +144,6 @@ All historical live client builds were unrecorded. The first four runs were timi
 | 2026-12-28 · Shuffle, visual observations | Some rounds began in the configured order and later swapped. In other rounds an incorrect order corrected itself during the same round; initial order in those rounds is unknown. | No paired trace. Distinguish native layout resets from reapplication after a temporary combat drop. Record the full visible order and first recovery, not only player row and last exit. |
 | 2026-12-28 · Shuffle after event-driven preparation fix | No visible repro reported. Installed files match `4193f05` (older summary). R1/R2/R6 show prep and entry row 2. R1 exit row 1 at +241.2s, no locked layout recorded. R6 `layout:1>2`, exit 2, lost 4/4. Aggregate applied 16, locked loss 14/14, deferred loss 14/14, unreadable 0. Status: two shown, player raid2, now lost. | Correct preparation in shown rounds; anchor loss persists. Partial roster and older summary do not establish active-play duration or recovery cause. Repeat with full timelines. |
 | 2026-12-28 · 12.1.7 (71586) · Ruins of Lordaeron, Solo Shuffle, 09:16:59–09:36:29 local | Middle / Group. All six rounds recorded row 2 at final prep and first combat entry. R3 ended 09:28:03; 09:28:07 exit showed `raid1/raid2/me lost`; 09:28:08 R4 prep `raid1/me/raid3 ok`. R6 +0.272s `next free raid1/raid2/me lost` then `prep free raid1/me/raid2 ok` at the same timestamp. User saw a brief swap after a teammate died; death not logged. | 12 applications, 24/24 immediate and 24/24 deferred anchor losses, 0 unreadable layouts. Only 12 passes attributed to rounds (0/4/2/0/2/4); retained locked layout lines at round boundaries. `Sync` omits post-round/complete samples except exit. Do not count these as 24 visible gameplay failures. Preserve transition samples and distinguish match phases before deciding on combat repair. |
+| 2026-12-28 · 12.1.7 (71586) · Maldraxxus Coliseum, Solo Shuffle 10:16:46–10:25:37 local, schema 3 | Middle / Group. R1–R3 all entered combat in row 2; R4 recorded preparation only. Six locked passes in two bursts: two PostRound at 10:22:19 (R2 end, row 1 still at 10:22:23 exit; R3 prep row 2 at 10:22:25), four StartUp at 10:25:17 (R4 +0.271s prep row 2). All six lost anchors immediately and at follow-up; none Engaged. | Player reported an enemy death; no death events recorded. Round-end displacement does not require a friendly death. No observed active-play mismatch; continue testing Engaged paths. |
 
 For each new run record **date, client build, addon revision, bracket/round, settings, actions actually exercised, counts, first mismatch and surrounding trace, visual/click/taint results, and next decision**. Preserve failures and what fixed them; link a trace when available. Update the opening status and source references as the implementation evolves.
