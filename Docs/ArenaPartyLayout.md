@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-28): opt-in player-last experiment ready in the internal Retail build.** The earlier four locked layouts had zero subsequent pet-frame signals, one resize and four layout completions. Next: test actual binding loss with `/sbplacement` (Phase 1). No protected writes during lockdown. The read-only `/sblayout` probe is unchanged and independent.
+**Status (2026-12-28): bracket-specific arena sorting defaults on for internal Retail profiles only.** The earlier four locked layouts had zero subsequent pet-frame signals, one resize and four layout completions. Next: test actual binding loss with `/sbplacement` (Phase 1). No protected writes during lockdown. The read-only `/sblayout` probe is unchanged and independent.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -8,9 +8,10 @@ Update this file with each implementation change and test session. Check off onl
 
 ## Scope and invariants
 
-Retail, friendly Blizzard raid-style party frames in 2v2, 3v3 and Solo Shuffle. Not enemy arena frames, full raid groups, or replacement unit buttons. First experiment: vertical, player last, teammate order by party index. Later: horizontal, player first/middle and optional healer priority among teammates.
+Retail, friendly Blizzard raid-style party frames in 2v2, 3v3 and Solo Shuffle. Not enemy arena frames, full raid groups, or replacement unit buttons. Vertical only. Each bracket has its own enabled flag, player position, Sort By and Reverse. Defaults: 2v2 Bottom, 3v3 Middle, Group, no reversal. Middle uses row 2 in both. Hidden removes the player from view and closes the border/pet gap. Reverse affects teammates, not the player; with only one teammate it has no visible effect.
 
-- Blizzard owns member identity, click actions, auras, visibility, size and roster events. Never set `unit`, replace `flowSortFunc`, reparent members or reorder Blizzard's arrays.
+- Blizzard owns member identity, click actions, auras, size and roster events. Hidden is the only explicit visibility override, restored outside combat. Never set `unit`, replace `flowSortFunc`, reparent members or reorder Blizzard's arrays.
+- `Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua:340–346` supplies localized Sort By labels in Role / Group / Alphabetical order. Use the native role and alphabetical comparisons on the two teammates outside combat, without installing a custom comparator. Lua 5.1 mock tests covered 48 combinations, internal gating and deferred restoration.
 - SweepyBoop owns only slot geometry and the mapping from unit token to slot. No sorting engine, proxy roster, fabricated state transitions or event reordering.
 - Never move protected frames from ordinary Lua during lockdown, including timers and post-hooks. Recheck `InCombatLockdown()` at the write, not just when scheduling it.
 - If the roster is incomplete, duplicated, inaccessible or unsupported, do not apply a partial permutation. Defer changes until a valid out-of-combat refresh. Never use a stale role decision for a new round.
@@ -79,7 +80,9 @@ Save all summary lines before reload. We retain the first and latest two visible
 
 ## Phase 1: does the binding survive lockdown?
 
-Update the internal Retail addon and reload. Enable **vertical raid-style party frames**. Before queueing or during preparation, type `/sbplacement on` once outside combat. This starts a new sample and clears earlier results. No `/sblayout` command is needed. Check the one-time order message, then run `/sbplacement` after the match **before reloading**. Save all output, including any `unknown` or `changed` lines. `/sbplacement off` stops the test and restores anchors outside combat (deferred during lockdown). Leaving arena restores native placement but keeps the experiment armed for the next arena. Reload disables it.
+Update the internal Retail addon and reload. Use **vertical raid-style party frames**. **Raid frames > Arena sorting** contains separate 2v2 and 3v3 settings saved per internal profile. For the original player-last baseline select Bottom in the bracket being tested. Also verify Middle in 3v3, Hidden and restoration, and role/name reversal. No activation command is needed. The option and placement module are unavailable in public builds. Switching profiles or toggling the option applies outside combat; disabling restores native anchors. Leaving arena restores native placement without disabling the option.
+
+Check the one-time order message, then run `/sbplacement` after the match **before reloading**. This is a read-only summary, not a toggle. Save all output, including any `unknown` or `changed` lines. Reloading or disabling and re-enabling starts fresh diagnostics without changing the saved preference. The separate `/sblayout` probe is optional.
 
 The module saves the original points for each modified member and any border or pet anchored directly to a moved member. It restores points only while they still reference its own slots, leaving newer native layouts alone. It never rewrites unit attributes. If the display breaks, disable the experiment and reload outside combat.
 

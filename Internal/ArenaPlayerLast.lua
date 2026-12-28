@@ -1,10 +1,13 @@
+local _, addon = ...;
+if not addon.internal or not addon.PROJECT_MAINLINE then return end
+
 local events = CreateFrame("Frame");
 local slots, originals = {}, {};
-local enabled, hooked, queued, active, ticker;
+local enabled, hooked, queued, active, ticker, hiddenPlayer;
 local stats, reason = {}, "off";
 
 local function Print(text)
-    print("|cff80dfff[Player last]|r " .. text);
+    print("|cff80dfff[Arena sorting]|r " .. text);
 end
 
 local function Arena()
@@ -42,7 +45,33 @@ local function Restore()
         end
         originals[frame] = nil;
     end
+    if hiddenPlayer then
+        if not Read(hiddenPlayer:IsShown()) and Read(hiddenPlayer:GetAttribute("unit")) == "player" then
+            hiddenPlayer:Show();
+        end
+        hiddenPlayer = nil;
+    end
     active = nil;
+end
+
+local function Assignment(config, prefix, n)
+    local position = config[prefix .. "Position"];
+    local first, second = "party1", "party2";
+    if n == 3 then
+        local sort = config[prefix .. "SortBy"];
+        local compare = sort == "Role" and CRFSort_Role or sort == "Alphabetical" and CRFSort_Alphabetical;
+        local swap = false;
+        if compare then
+            local ok, before = pcall(compare, second, first);
+            if ok and not (issecretvalue and issecretvalue(before)) then swap = not not before end
+        end
+        if config[prefix .. "Reverse"] then swap = not swap end
+        if swap then first, second = second, first end
+    end
+    local row = position == "Top" and 1 or position == "Middle" and 2 or n;
+    local order = { player = row, [first] = row == 1 and 2 or 1 };
+    if n == 3 then order[second] = row == 3 and 2 or 3 end
+    return order, position == "Hidden";
 end
 
 local function Plan()
@@ -54,9 +83,11 @@ local function Plan()
     end
     local n = GetNumGroupMembers();
     if IsInRaid() or (n ~= 2 and n ~= 3) then return nil, "waiting for 2 or 3 players" end
-    local order = { party1 = 1, player = n };
-    if n == 3 then order.party2 = 2 end
-    local plan = { party = party, members = {}, extras = {}, top = Read(party.title:GetHeight()) };
+    local config = SweepyBoop.db.profile.raidFrames;
+    local prefix = n == 2 and "arena2v2" or "arena3v3";
+    if not config[prefix .. "Enabled"] then return nil, "disabled for this bracket" end
+    local order, hide = Assignment(config, prefix, n);
+    local plan = { party = party, members = {}, extras = {}, top = Read(party.title:GetHeight()), hide = hide };
     local native, count = {}, 0;
     for i, frame in ipairs(party.memberUnitFrames) do
         if Read(frame:IsShown()) then
@@ -82,7 +113,7 @@ local function Plan()
         for _, point in ipairs(points) do
             local row = native[point[2]];
             if row then
-                point[2] = slots[row];
+                point[2] = slots[hide and math.min(row, n - 1) or row];
                 changed = true;
             end
         end
@@ -114,7 +145,7 @@ local function Inspect(plan)
         if relative ~= slots[i] or Read(frame:GetNumPoints()) ~= 1 or Read(point) ~= "TOP" or
             Read(other) ~= "TOP" or Read(x) ~= 0 or Read(y) ~= 0 then
             result = "lost";
-        elseif result == "ok" and (unit ~= member.unit or not Read(frame:IsShown())) then
+        elseif result == "ok" and (unit ~= member.unit or Read(frame:IsShown()) ~= (not plan.hide or member.unit ~= "player")) then
             result = "changed";
         end
         detail[i] = ("m%d:%s->s%d=%s"):format(member.id, unit or "nil", i, label);
@@ -154,10 +185,17 @@ local function Apply()
         Bind(member.frame, { { "TOP", slot, "TOP", 0, 0 } });
     end
     for frame, points in pairs(plan.extras) do Bind(frame, points) end
+    if plan.hide then
+        hiddenPlayer = plan.members[#plan.members].frame;
+        hiddenPlayer:Hide();
+    end
     active = plan;
     if Sample("apply") ~= "ok" then Restore(); reason = "binding verification failed"; return end
     stats.applied = stats.applied + 1;
-    reason = #plan.members == 3 and "party1 / party2 / player" or "party1 / player";
+    local labels = {};
+    for i, member in ipairs(plan.members) do labels[i] = member.unit end
+    if plan.hide then labels[#labels] = "(player hidden)" end
+    reason = table.concat(labels, " / ");
     if stats.applied == 1 then Print(reason) end
 end
 
@@ -217,6 +255,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if not hooked then TryHook() end
     if event == "ADDON_LOADED" and not hooked then return end
+    if event == "UNIT_NAME_UPDATE" and (not Arena() or SweepyBoop.db.profile.raidFrames.arena3v3SortBy == "Group") then return end
     if event == "PLAYER_REGEN_DISABLED" then
         if active and Arena() then
             Sample("enter");
@@ -234,27 +273,35 @@ events:SetScript("OnEvent", function(_, event)
     Queue();
 end);
 
-SLASH_SBPLAYERLAST1 = "/sbplacement";
-SlashCmdList.SBPLAYERLAST = function(msg)
-    msg = strtrim(msg):lower();
-    if msg == "on" then
-        if InCombatLockdown() then Print("Enable outside combat."); return end
-        enabled = true;
+function addon.RefreshArenaSorting()
+    local config = SweepyBoop.db.profile.raidFrames;
+    local wanted = config.arena2v2Enabled or config.arena3v3Enabled;
+    if enabled == wanted then
+        if enabled then Queue() end
+        return;
+    end
+    enabled = wanted;
+    if enabled then
+        reason = InCombatLockdown() and "waiting for combat to end" or "waiting for arena";
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 };
         if not hooked then events:RegisterEvent("ADDON_LOADED") end
         TryHook();
         for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED",
-            "PLAYER_REGEN_ENABLED", "PVP_MATCH_STATE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED" }) do
+            "PLAYER_REGEN_ENABLED", "PVP_MATCH_STATE_CHANGED", "EDIT_MODE_LAYOUTS_UPDATED", "PLAYER_ROLES_ASSIGNED",
+            "UNIT_NAME_UPDATE" }) do
             events:RegisterEvent(event);
         end
-        Print("Enabled for vertical arena party frames. /sbplacement off to restore.");
         Queue();
-    elseif msg == "off" then
-        enabled = false;
+    else
         StopTicker();
         if InCombatLockdown() then reason = "restore pending until combat ends" else Reconcile() end
-        Print(reason);
-    elseif msg == "" or msg == "status" then
+    end
+end
+
+SLASH_SBPLAYERLAST1 = "/sbplacement";
+SlashCmdList.SBPLAYERLAST = function(msg)
+    msg = strtrim(msg):lower();
+    if msg == "" or msg == "status" then
         Print(reason .. (active and (" | now: " .. Sample("status")) or ""));
         if not stats.applied then return end
         Print(("applied %d | lost at locked layout %d/%d | lost next frame %d/%d | unreadable layouts %d"):format(
@@ -263,6 +310,6 @@ SlashCmdList.SBPLAYERLAST = function(msg)
             if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
         end
     else
-        Print("/sbplacement [on|status|off]");
+        Print("/sbplacement shows results. Configure under Raid frames > Arena sorting.");
     end
 end;
