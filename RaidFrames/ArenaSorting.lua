@@ -3,8 +3,10 @@ if not addon.PROJECT_MAINLINE then return end
 
 local events = CreateFrame("Frame");
 local slots, originals = {}, {};
-local enabled, hooked, queued, active, ticker, hiddenPlayer;
+local enabled, hooked, queued, active, applying, hiddenPlayer;
 local stats, reason = {}, "off";
+local history = addon.internal and addon.ArenaPlacementHistory;
+local watched = {};
 
 local function Print(text)
     print("|cff80dfff[Sorting]|r " .. text);
@@ -76,7 +78,8 @@ end
 local function Plan()
     if not Arena() then return nil, "outside arena" end
     local party = CompactPartyFrame;
-    if not party or not Read(party:IsVisible()) then return nil, "waiting for raid-style party frames" end
+    if not party or not Read(party:IsVisible()) then return nil, "waiting for raid-style party frames", true end
+    if EditModeManagerFrame.editModeActive then return nil, "edit mode" end
     if EditModeManagerFrame:ShouldRaidFrameUseHorizontalRaidGroups(party.groupType) then
         return nil, "vertical layout required";
     end
@@ -85,17 +88,17 @@ local function Plan()
     local native, members, teammates = {}, {}, {};
     local player, n = nil, 0;
     for i, frame in ipairs(party.memberUnitFrames) do
-        if Read(frame:IsShown()) then
+        if Read(frame:IsShown()) or frame == hiddenPlayer then
             local unit = Read(frame:GetAttribute("unit"));
-            if not unit or members[unit] or not Read(UnitExists(unit)) then return nil, "roster in flux" end
+            if not unit or members[unit] or not Read(UnitExists(unit)) then return nil, "roster in flux", true end
             if unit == "player" or Read(UnitIsUnit(unit, "player")) then
-                if player then return nil, "duplicate player frame" end
+                if player then return nil, "duplicate player frame", true end
                 player = unit;
             else
                 teammates[#teammates + 1] = unit;
             end
             local w, h = Read(frame:GetWidth()), Read(frame:GetHeight());
-            if w <= 0 or h <= 0 then return nil, ("waiting for member %d to be sized"):format(i) end
+            if w <= 0 or h <= 0 then return nil, ("waiting for member %d to be sized"):format(i), true end
             n = n + 1;
             native[frame] = n;
             members[unit] = { frame = frame, unit = unit, id = i, width = w, height = h };
@@ -103,23 +106,43 @@ local function Plan()
     end
     local shuffle = C_PvP.IsSoloShuffle and C_PvP.IsSoloShuffle();
     if not player or (n ~= 2 and n ~= 3) or (shuffle and n ~= 3) then
-        return nil, ("waiting for friendly roster: %d shown, player %s"):format(n, player or "missing");
+        return nil, ("waiting for friendly roster: %d shown, player %s"):format(n, player or "missing"), true;
     end
     local config = SweepyBoop.db.profile.raidFrames;
     local prefix = n == 2 and "arena2v2" or "arena3v3";
     if not config[prefix .. "Enabled"] then return nil, "disabled for this bracket" end
     local order, hide = Assignment(config, prefix, player, teammates);
-    plan.hide, plan.player = hide, player;
+    plan.hide, plan.player, plan.prefix = hide, player, prefix;
     for unit, member in pairs(members) do plan.members[order[unit]] = member end
 
-    -- Keep the border and pet chain attached to their original visual rows.
+    plan.expected = hide and "H" or tostring(order[player]);
+    plan.native = native;
+    return plan;
+end
+
+local function SamePoints(frame, expected)
+    local current = Points(frame);
+    if #current ~= #expected then return false end
+    for i, point in ipairs(current) do
+        for k = 1, 5 do if point[k] ~= expected[i][k] then return false end end
+    end
+    return true;
+end
+
+local function PrepareExtras(plan)
+    local party, n = plan.party, #plan.members;
     local function PreserveRow(frame)
+        local saved = originals[frame];
         local points = Points(frame);
+        if saved and SamePoints(frame, saved.bound) then
+            points = {};
+            for i, point in ipairs(saved.points) do points[i] = { unpack(point, 1, 5) } end
+        end
         local changed = false;
         for _, point in ipairs(points) do
-            local row = native[point[2]];
+            local row = plan.native[point[2]];
             if row then
-                point[2] = slots[hide and math.min(row, n - 1) or row];
+                point[2] = slots[plan.hide and math.min(row, n - 1) or row];
                 changed = true;
             end
         end
@@ -132,7 +155,7 @@ local function Plan()
 end
 
 local function Bind(frame, points)
-    local saved = { points = Points(frame), targets = {} };
+    local saved = { points = Points(frame), targets = {}, bound = points };
     for _, point in ipairs(points) do saved.targets[point[2]] = true end
     originals[frame] = saved;
     SetPoints(frame, points);
@@ -159,7 +182,7 @@ local function Inspect(plan)
     return result, table.concat(detail, " ");
 end
 
-local function Sample(phase)
+local function Sample(phase, pass)
     local ok, result, detail = pcall(Inspect, active);
     if not ok then result, detail = "unknown", "unreadable" end
     local entry = ("%.2f %s %s %s %s"):format(GetTime(), phase, InCombatLockdown() and "locked" or "free", result, detail);
@@ -170,19 +193,51 @@ local function Sample(phase)
     if phase == "next" then stats.nextFrame = entry end
     if phase == "exit" then stats.exit = entry end
     if result ~= "ok" and not stats.first then stats.first = entry end
+    if history and phase ~= "apply" and phase ~= "status" then
+        return result, history.Sample(phase, active, slots, result, detail, pass);
+    end
     return result;
+end
+
+local function AlreadyBound(plan)
+    if not active or active.party ~= plan.party or active.hide ~= plan.hide or active.top ~= plan.top
+        or active.player ~= plan.player or #active.members ~= #plan.members then return false end
+    for i, member in ipairs(plan.members) do
+        local prev = active.members[i];
+        if member.frame ~= prev.frame or member.unit ~= prev.unit or member.width ~= prev.width
+            or member.height ~= prev.height then return false end
+    end
+    for frame in pairs(active.extras) do if not plan.extras[frame] then return false end end
+    for frame, points in pairs(plan.extras) do if not SamePoints(frame, points) then return false end end
+    return Inspect(plan) == "ok";
 end
 
 local function Apply()
     if InCombatLockdown() then return end
-    Restore();
     if not enabled then
+        Restore();
         events:UnregisterAllEvents();
         reason = "off";
         return;
     end
-    local plan, why = Plan();
-    if not plan then reason = why; return end
+    local plan, why, transient = Plan();
+    if not plan then
+        reason = why;
+        if transient and active and active.party == CompactPartyFrame and Read(active.party:IsVisible())
+            and SweepyBoop.db.profile.raidFrames[active.prefix .. "Enabled"] and not hiddenPlayer then
+            return;
+        end
+        Restore();
+        return;
+    end
+    PrepareExtras(plan);
+    if AlreadyBound(plan) then
+        reason = active.label;
+        if history then history.Sample("ready", active, slots) end
+        return;
+    end
+    if history and active then history.Sample("before", active, slots) end
+    Restore();
     local offset = plan.top;
     for i, member in ipairs(plan.members) do
         local slot = slots[i];
@@ -204,13 +259,47 @@ local function Apply()
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
     if plan.hide then labels[#labels] = "(player hidden)" end
     reason = table.concat(labels, " / ");
-    if addon.internal and stats.applied == 1 then Print(reason) end
+    plan.label = reason;
+    if history then history.Sample("apply", plan, slots) end
+end
+
+local Queue;
+local function OnReady()
+    if enabled and not applying and not InCombatLockdown() and Arena() then Queue() end
+end
+
+local function WatchParty()
+    local party = CompactPartyFrame;
+    if not enabled or not party or not Arena() then return end
+    if not watched[party] then
+        party:HookScript("OnShow", OnReady);
+        party:HookScript("OnHide", OnReady);
+        watched[party] = true;
+    end
+    for _, member in ipairs(party.memberUnitFrames or {}) do
+        if not watched[member] then
+            member:HookScript("OnSizeChanged", OnReady);
+            member:HookScript("OnShow", OnReady);
+            member:HookScript("OnHide", OnReady);
+            member:HookScript("OnAttributeChanged", function(_, name)
+                if not (issecretvalue and issecretvalue(name)) and name == "unit" then OnReady() end
+            end);
+            watched[member] = true;
+        end
+    end
 end
 
 local function Reconcile()
     queued = false;
     if InCombatLockdown() then return end
-    local ok, err = pcall(Apply);
+    applying = true;
+    local ok, err = pcall(function()
+        if history then stats = history.State(enabled) or stats end
+        WatchParty();
+        Apply();
+        if history then history.Note(reason) end
+    end);
+    applying = false;
     if not ok then
         enabled = false;
         local restored = pcall(Restore);
@@ -220,10 +309,10 @@ local function Reconcile()
     end
 end
 
-local function Queue()
-    if queued or InCombatLockdown() then return end
+Queue = function()
+    if queued or applying or InCombatLockdown() then return end
     queued = true;
-    C_Timer.After(0, Reconcile);
+    RunNextFrame(Reconcile);
 end
 
 local function OnLayout(frame)
@@ -232,11 +321,15 @@ local function OnLayout(frame)
     if not addon.internal or not active or not Arena() then return end
     local plan, run = active, stats;
     run.layouts = run.layouts + 1;
-    local lost = Sample("layout") == "lost";
+    local immediate, pass = Sample("layout");
+    local lost = immediate == "lost";
     if lost then run.lost = run.lost + 1 end
-    C_Timer.After(0, function()
-        if not enabled or active ~= plan or stats ~= run or not Arena() then return end
-        local result = Sample("next");
+    RunNextFrame(function()
+        if not enabled or active ~= plan or stats ~= run or not Arena() then
+            if pass then pass.skipped = "plan, session or arena changed" end
+            return;
+        end
+        local result = Sample("next", pass);
         if lost then
             run.checked = run.checked + 1;
             if result == "lost" then run.persisted = run.persisted + 1 end
@@ -252,11 +345,12 @@ local function TryHook()
     end
 end
 
-local function StopTicker()
-    if ticker then ticker:Cancel(); ticker = nil end
+local function ResetStats()
+    stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 };
 end
 
 events:SetScript("OnEvent", function(_, event)
+    if history then stats = history.State(enabled) or stats end
     if not enabled then
         if event == "PLAYER_REGEN_ENABLED" then Reconcile() end
         return;
@@ -264,19 +358,12 @@ events:SetScript("OnEvent", function(_, event)
     if not hooked then TryHook() end
     if event == "ADDON_LOADED" and not hooked then return end
     if event == "UNIT_NAME_UPDATE" and (not Arena() or SweepyBoop.db.profile.raidFrames.arena3v3SortBy == "Group") then return end
-    if event == "PLAYER_REGEN_DISABLED" then
-        if addon.internal and active and Arena() then
-            Sample("enter");
-            StopTicker();
-            ticker = C_Timer.NewTicker(0.5, function()
-                if enabled and active and Arena() and InCombatLockdown() then Sample("check") end
-            end);
+    if event == "PLAYER_REGEN_DISABLED" or event == "PLAYER_REGEN_ENABLED" then
+        local phase = event == "PLAYER_REGEN_DISABLED" and "enter" or "exit";
+        if addon.internal and Arena() then
+            if active then Sample(phase) elseif history then history.Sample(phase) end
         end
-        return;
-    end
-    if event == "PLAYER_REGEN_ENABLED" then
-        StopTicker();
-        if addon.internal and active and Arena() then Sample("exit") end
+        if phase == "enter" then return end
     end
     Queue();
 end);
@@ -284,6 +371,7 @@ end);
 function addon.RefreshArenaSorting()
     local config = SweepyBoop.db.profile.raidFrames;
     local wanted = config.arena2v2Enabled or config.arena3v3Enabled;
+    if history then stats = history.State(wanted) or {} end
     if enabled == wanted then
         if enabled then Queue() end
         return;
@@ -291,7 +379,7 @@ function addon.RefreshArenaSorting()
     enabled = wanted;
     if enabled then
         reason = InCombatLockdown() and "waiting for combat to end" or "waiting for arena";
-        stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 };
+        if not history or not stats.applied then ResetStats() end
         if not hooked then events:RegisterEvent("ADDON_LOADED") end
         TryHook();
         for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED",
@@ -301,25 +389,27 @@ function addon.RefreshArenaSorting()
         end
         Queue();
     else
-        StopTicker();
         if InCombatLockdown() then reason = "restore pending until combat ends" else Reconcile() end
     end
 end
 
 if not addon.internal then return end
 
+SLASH_SBPLACEMENTCLEAR1 = "/sbclear";
+SlashCmdList.SBPLACEMENTCLEAR = function()
+    history.Clear();
+    ResetStats();
+    if enabled then stats = history.State(true) or stats end
+    Print("Placement history cleared for this profile.");
+end;
+
 SLASH_SBPLAYERLAST1 = "/sbplacement";
-SlashCmdList.SBPLAYERLAST = function(msg)
-    msg = strtrim(msg):lower();
-    if msg == "" or msg == "status" then
-        Print(reason .. (active and (" | now: " .. Sample("status")) or ""));
-        if not stats.applied then return end
-        Print(("applied %d | lost at locked layout %d/%d | lost next frame %d/%d | unreadable layouts %d"):format(
-            stats.applied, stats.lost, stats.layouts, stats.persisted, stats.checked, stats.unreadable or 0));
-        for _, key in ipairs({ "first", "immediate", "nextFrame", "exit" }) do
-            if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
-        end
+SlashCmdList.SBPLAYERLAST = function()
+    if not stats.applied or stats.applied == 0 then
+        Print(reason);
     else
-        Print("/sbplacement shows results. Configure under Raid frames > Sorting.");
+        Print(("A%d L%d/%d N%d/%d ?%d"):format(stats.applied, stats.lost, stats.layouts,
+            stats.persisted, stats.checked, stats.unreadable or 0));
     end
+    if history then history.Report() end
 end;
