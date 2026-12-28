@@ -58,15 +58,12 @@ local function Assignment(config, prefix, n)
     local position = config[prefix .. "Position"];
     local first, second = "party1", "party2";
     if n == 3 then
-        local sort = config[prefix .. "SortBy"];
+        local sort = config.arena3v3SortBy;
         local compare = sort == "Role" and CRFSort_Role or sort == "Alphabetical" and CRFSort_Alphabetical;
-        local swap = false;
         if compare then
             local ok, before = pcall(compare, second, first);
-            if ok and not (issecretvalue and issecretvalue(before)) then swap = not not before end
+            if ok and not (issecretvalue and issecretvalue(before)) and before then first, second = second, first end
         end
-        if config[prefix .. "Reverse"] then swap = not swap end
-        if swap then first, second = second, first end
     end
     local row = position == "Top" and 1 or position == "Middle" and 2 or n;
     local order = { player = row, [first] = row == 1 and 2 or 1 };

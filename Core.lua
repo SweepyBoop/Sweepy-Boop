@@ -383,12 +383,11 @@ if addon.internal then -- Set default for internal version
     defaults.profile.nameplatesEnemy.auraFilterEnabled = true;
     defaults.profile.nameplatesEnemy.showBuffsOnEnemy = true;
     defaults.profile.nameplatesEnemy.bigDebuffsEnabled = true;
-    for _, prefix in ipairs({ "arena2v2", "arena3v3" }) do
-        defaults.profile.raidFrames[prefix .. "Enabled"] = true;
-        defaults.profile.raidFrames[prefix .. "Position"] = prefix == "arena2v2" and "Bottom" or "Middle";
-        defaults.profile.raidFrames[prefix .. "SortBy"] = "Group";
-        defaults.profile.raidFrames[prefix .. "Reverse"] = false;
-    end
+    defaults.profile.raidFrames.arena2v2Enabled = true;
+    defaults.profile.raidFrames.arena2v2Position = "Bottom";
+    defaults.profile.raidFrames.arena3v3Enabled = true;
+    defaults.profile.raidFrames.arena3v3Position = "Middle";
+    defaults.profile.raidFrames.arena3v3SortBy = "Group";
     defaults.profile.raidFrames.buffBar1Enabled = true;
     defaults.profile.raidFrames.raidFrameDebuffIconsEnabled = true;
     defaults.profile.raidFrames.raidFrameTeammateTrinketEnabled = true;

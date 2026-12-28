@@ -8,10 +8,10 @@ Update this file with each implementation change and test session. Check off onl
 
 ## Scope and invariants
 
-Retail, friendly Blizzard raid-style party frames in 2v2, 3v3 and Solo Shuffle. Not enemy arena frames, full raid groups, or replacement unit buttons. Vertical only. Each bracket has its own enabled flag, player position, Sort By and Reverse. Defaults: 2v2 Bottom, 3v3 Middle, Group, no reversal. Middle uses row 2 in both. Hidden removes the player from view and closes the border/pet gap. Reverse affects teammates, not the player; with only one teammate it has no visible effect.
+Retail, friendly Blizzard raid-style party frames in 2v2, 3v3 and Solo Shuffle. Not enemy arena frames, full raid groups, or replacement unit buttons. Vertical only. Each bracket has its own enabled flag and player position. 2v2 offers Top, Bottom (default) and Hidden. 3v3 adds Middle (default) and Sort By (Role, Group, Alphabetical; default Group). Hidden removes the player from view and closes the border/pet gap.
 
 - Blizzard owns member identity, click actions, auras, size and roster events. Hidden is the only explicit visibility override, restored outside combat. Never set `unit`, replace `flowSortFunc`, reparent members or reorder Blizzard's arrays.
-- `Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua:340–346` supplies localized Sort By labels in Role / Group / Alphabetical order. Use the native role and alphabetical comparisons on the two teammates outside combat, without installing a custom comparator. Lua 5.1 mock tests covered 48 combinations, internal gating and deferred restoration.
+- `Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua:340–346` supplies localized Sort By labels in Role / Group / Alphabetical order. Use the native role and alphabetical comparisons on the two teammates outside combat, without installing a custom comparator. Lua 5.1 mock tests covered all 15 remaining combinations, internal gating and deferred restoration.
 - SweepyBoop owns only slot geometry and the mapping from unit token to slot. No sorting engine, proxy roster, fabricated state transitions or event reordering.
 - Never move protected frames from ordinary Lua during lockdown, including timers and post-hooks. Recheck `InCombatLockdown()` at the write, not just when scheduling it.
 - If the roster is incomplete, duplicated, inaccessible or unsupported, do not apply a partial permutation. Defer changes until a valid out-of-combat refresh. Never use a stale role decision for a new round.
@@ -80,7 +80,7 @@ Save all summary lines before reload. We retain the first and latest two visible
 
 ## Phase 1: does the binding survive lockdown?
 
-Update the internal Retail addon and reload. Use **vertical raid-style party frames**. **Raid frames > Arena sorting** contains separate 2v2 and 3v3 settings saved per internal profile. For the original player-last baseline select Bottom in the bracket being tested. Also verify Middle in 3v3, Hidden and restoration, and role/name reversal. No activation command is needed. The option and placement module are unavailable in public builds. Switching profiles or toggling the option applies outside combat; disabling restores native anchors. Leaving arena restores native placement without disabling the option.
+Update the internal Retail addon and reload. Use **vertical raid-style party frames**. **Raid frames > Arena sorting** contains separate 2v2 and 3v3 settings saved per internal profile. For the original player-last baseline select Bottom in the bracket being tested. Also verify Middle in 3v3, Hidden and restoration, and 3v3 role/name ordering. No activation command is needed. The option and placement module are unavailable in public builds. Switching profiles or toggling the option applies outside combat; disabling restores native anchors. Leaving arena restores native placement without disabling the option.
 
 Check the one-time order message, then run `/sbplacement` after the match **before reloading**. This is a read-only summary, not a toggle. Save all output, including any `unknown` or `changed` lines. Reloading or disabling and re-enabling starts fresh diagnostics without changing the saved preference. The separate `/sblayout` probe is optional.
 

@@ -865,6 +865,7 @@ addon.GetRaidFrameOptions = function(order)
 
     if addon.internal and addon.RefreshArenaSorting then
         local function Bracket(prefix, title, order)
+            local three = prefix == "arena3v3";
             local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"] end
             return {
                 type = "group", inline = true, name = title, order = order,
@@ -875,11 +876,10 @@ addon.GetRaidFrameOptions = function(order)
                     },
                     [prefix .. "Position"] = {
                         type = "select", name = "Player position", order = 2, disabled = Disabled,
-                        values = { Top = "Top", Middle = "Middle", Bottom = "Bottom", Hidden = "Hidden" },
-                        sorting = { "Top", "Middle", "Bottom", "Hidden" },
-                        desc = prefix == "arena2v2" and "With two players, Middle uses the second row." or nil,
+                        values = { Top = "Top", Middle = three and "Middle" or nil, Bottom = "Bottom", Hidden = "Hidden" },
+                        sorting = three and { "Top", "Middle", "Bottom", "Hidden" } or { "Top", "Bottom", "Hidden" },
                     },
-                    [prefix .. "SortBy"] = {
+                    arena3v3SortBy = three and {
                         type = "select", name = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY, order = 3, disabled = Disabled,
                         values = {
                             Role = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ROLE,
@@ -887,11 +887,7 @@ addon.GetRaidFrameOptions = function(order)
                             Alphabetical = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ALPHABETICAL,
                         },
                         sorting = { "Role", "Group", "Alphabetical" },
-                    },
-                    [prefix .. "Reverse"] = {
-                        type = "toggle", name = "Reverse", order = 4, disabled = Disabled,
-                        desc = "Reverse teammate order without moving your chosen player position.",
-                    },
+                    } or nil,
                 },
             };
         end
