@@ -1,6 +1,6 @@
 # Arena party layout — design and validation plan
 
-**Status (2026-12-27): four locked layouts, zero subsequent pet-frame signals, one resize, four layout completions.** Do not rely on pet or resize callbacks alone. Next: test actual binding loss with a reversible player-last prototype, no in-combat writes. Completion post-hooks are diagnostic only.
+**Status (2026-12-28): opt-in player-last experiment ready in the internal Retail build.** The earlier four locked layouts had zero subsequent pet-frame signals, one resize and four layout completions. Next: test actual binding loss with `/sbplacement` (Phase 1). No protected writes during lockdown. The read-only `/sblayout` probe is unchanged and independent.
 
 **Decision to make:** Does Blizzard overwrite our member anchors during combat lockdown? Entering an arena is not itself lockdown. If bindings survive, we do not need a secure in-combat controller for the tested cases.
 
@@ -53,7 +53,7 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 `followed by` counts visible locked layouts with each signal at least once while still locked, within 250 ms and before the next party layout, including layouts omitted from the three detail lines. Detailed windows may overlap. Compare counts against `locked`, not combat entries. A zero pet-frame count with full coverage and positive layout-end counts argues against relying on pet-frame callbacks alone.
 ### Remaining milestones
 
-- [ ] Add a vertical player-last prototype with safe disable/restore and anchor tracing. No in-combat repair in this experiment.
+- [x] Implement vertical player-last prototype in `Internal/ArenaPlayerLast.lua`. Lua 5.1 mocks covered 2v2/3v3, border/pet anchors, overwrite detection, deferred restore, exit, combat race, inaccessible values and invalid rosters. Live validation pending.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
 - [ ] If needed, prove a secure repair trigger and repeat the failing case with repair enabled.
@@ -79,11 +79,17 @@ Save all summary lines before reload. We retain the first and latest two visible
 
 ## Phase 1: does the binding survive lockdown?
 
-**Not runnable until the prototype exists.** A stock-UI match alone cannot prove that custom anchors survive. First run with no other layout addons, raid-style party frames enabled, vertical orientation, and a native order visibly different from player-last. Record the client build, Edit Mode sort, pet/border settings and bracket. Enable Lua errors (`/console scriptErrors 1`); for taint diagnosis use `/console taintLog 1`, reload, inspect `Logs/taint.log` and restore prior settings afterward.
+Update the internal Retail addon and reload. Enable **vertical raid-style party frames**. Before queueing or during preparation, type `/sbplacement on` once outside combat. This starts a new sample and clears earlier results. No `/sblayout` command is needed. Check the one-time order message, then run `/sbplacement` after the match **before reloading**. Save all output, including any `unknown` or `changed` lines. `/sbplacement off` stops the test and restores anchors outside combat (deferred during lockdown). Leaving arena restores native placement but keeps the experiment armed for the next arena. Reload disables it.
+
+The module saves the original points for each modified member and any border or pet anchored directly to a moved member. It restores points only while they still reference its own slots, leaving newer native layouts alone. It never rewrites unit attributes. If the display breaks, disable the experiment and reload outside combat.
+
+First run with no other layout addons, vertical orientation, and a native order visibly different from player-last. Record the client build, Edit Mode sort, pet/border settings and bracket. Enable Lua errors (`/console scriptErrors 1`); for taint diagnosis use `/console taintLog 1`, reload, inspect `Logs/taint.log` and restore prior settings afterward.
 
 ### What the prototype must record
 
-Use a bounded, read-only trace. Record timestamp, event/phase, lockdown flag, member index, readable unit token, expected slot, actual relative anchor and match/mismatch. Record inaccessible values as unknown; never branch on secret values. Observe `RefreshMembers` and `CompactRaidGroup_UpdateLayout` for the party container, then sample again next frame. Include visibility/unit changes, combat transitions and a low-rate comparison while testing so a silent reset is detectable. Log changes rather than every frame. Capture the last state **before** post-combat reconciliation. A visual screenshot alone cannot establish callback order.
+`applied` counts verified out-of-combat applications. `lost at locked layout` counts anchor mismatches immediately after `CompactRaidGroup_UpdateLayout` over observed locked passes with an active plan. `lost next frame` counts how many of those losses were still present at the deferred check, over completed follow-ups to losses. A burst may share the same next frame. `0/0` is not evidence of persistence. Unreadable layouts are not successes.
+
+The trace keeps the first anomaly plus the latest layout, next-frame and pre-recovery samples. A 0.5 s read-only combat check catches silent changes. `m1:player->s3=party` means member 1 was expected at slot 3 but anchored to the party container. `changed` means a unit or visibility changed without an anchor mismatch; `unknown` means inaccessible data. Use the separate probe only if callback ordering needs further investigation.
 
 ### Player checklist
 
