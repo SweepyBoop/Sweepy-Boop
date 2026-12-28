@@ -95,13 +95,10 @@ local function Plan()
                 teammates[#teammates + 1] = unit;
             end
             local w, h = Read(frame:GetWidth()), Read(frame:GetHeight());
-            if w <= 0 or h <= 0 or (plan.width and (w ~= plan.width or h ~= plan.height)) then
-                return nil, "waiting for uniform member sizes";
-            end
-            plan.width, plan.height = w, h;
+            if w <= 0 or h <= 0 then return nil, ("waiting for member %d to be sized"):format(i) end
             n = n + 1;
             native[frame] = n;
-            members[unit] = { frame = frame, unit = unit, id = i };
+            members[unit] = { frame = frame, unit = unit, id = i, width = w, height = h };
         end
     end
     local shuffle = C_PvP.IsSoloShuffle and C_PvP.IsSoloShuffle();
@@ -186,11 +183,13 @@ local function Apply()
     end
     local plan, why = Plan();
     if not plan then reason = why; return end
+    local offset = plan.top;
     for i, member in ipairs(plan.members) do
         local slot = slots[i];
-        slot:SetSize(plan.width, plan.height);
+        slot:SetSize(member.width, member.height);
         slot:ClearAllPoints();
-        slot:SetPoint("TOP", plan.party, "TOP", 0, -plan.top - (i - 1) * plan.height);
+        slot:SetPoint("TOP", plan.party, "TOP", 0, -offset);
+        offset = offset + member.height;
         Bind(member.frame, { { "TOP", slot, "TOP", 0, 0 } });
     end
     for frame, points in pairs(plan.extras) do Bind(frame, points) end
