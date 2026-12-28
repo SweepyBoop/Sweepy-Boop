@@ -863,5 +863,44 @@ addon.GetRaidFrameOptions = function(order)
         },
     };
 
+    if addon.RefreshArenaSorting then
+        local function Bracket(prefix, title, order)
+            local three = prefix == "arena3v3";
+            local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"] end
+            return {
+                type = "group", inline = true, name = title, order = order,
+                args = {
+                    [prefix .. "Enabled"] = {
+                        type = "toggle", name = "Enable", order = 1, width = "full",
+                        desc = "Arrange vertical raid-style party frames outside combat.",
+                    },
+                    [prefix .. "Position"] = {
+                        type = "select", name = "Player position", order = 2, disabled = Disabled,
+                        values = { Top = "Top", Middle = three and "Middle" or nil, Bottom = "Bottom", Hidden = "Hidden" },
+                        sorting = three and { "Top", "Middle", "Bottom", "Hidden" } or { "Top", "Bottom", "Hidden" },
+                    },
+                    [prefix .. "SortBy"] = {
+                        type = "select", name = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY, order = 3, disabled = Disabled,
+                        desc = not three and "With one teammate, player position determines the visible order." or nil,
+                        values = {
+                            Role = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ROLE,
+                            Group = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_GROUP,
+                            Alphabetical = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ALPHABETICAL,
+                        },
+                        sorting = { "Role", "Group", "Alphabetical" },
+                    },
+                },
+            };
+        end
+        optionGroup.args.arenaSorting = {
+            order = 1.25, type = "group", name = "Sorting",
+            set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, addon.RefreshArenaSorting) end,
+            args = {
+                two = Bracket("arena2v2", "Arena - 2v2", 1),
+                three = Bracket("arena3v3", "Arena - 3v3", 2),
+            },
+        };
+    end
+
     return addon.LocalizeOptions(optionGroup);
 end

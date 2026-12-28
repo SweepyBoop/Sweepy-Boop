@@ -212,6 +212,12 @@ local defaults = {
             },
         },
         raidFrames = {
+            arena2v2Enabled = false,
+            arena2v2Position = "Bottom",
+            arena2v2SortBy = "Group",
+            arena3v3Enabled = false,
+            arena3v3Position = "Bottom",
+            arena3v3SortBy = "Group",
             raidFrameAggroHighlightRaidFramesShape = "Circle",
             raidFrameAggroHighlightRaidFramesAnchor = "TOPRIGHT",
             raidFrameAggroHighlightRaidFramesRelativePoint = "TOPRIGHT",
@@ -383,6 +389,9 @@ if addon.internal then -- Set default for internal version
     defaults.profile.nameplatesEnemy.auraFilterEnabled = true;
     defaults.profile.nameplatesEnemy.showBuffsOnEnemy = true;
     defaults.profile.nameplatesEnemy.bigDebuffsEnabled = true;
+    defaults.profile.raidFrames.arena2v2Enabled = true;
+    defaults.profile.raidFrames.arena3v3Enabled = true;
+    defaults.profile.raidFrames.arena3v3Position = "Middle";
     defaults.profile.raidFrames.buffBar1Enabled = true;
     defaults.profile.raidFrames.raidFrameDebuffIconsEnabled = true;
     defaults.profile.raidFrames.raidFrameTeammateTrinketEnabled = true;
@@ -610,6 +619,7 @@ function SweepyBoop:OnInitialize()
     self:SetupRaidFrameAuraModule();
     self:SetupRaidFrameIcons();
     self:SetupRaidFrameTeammateTrinkets();
+    if addon.RefreshArenaSorting then addon.RefreshArenaSorting() end
     self:SetupArenaOffensiveIcons();
     self:SetupArenaImportantAuraVoiceAnnouncements();
     self:SetupArenaDRFixed();
@@ -653,6 +663,7 @@ function SweepyBoop:RefreshConfig()
         self:RefreshHealerBuffHelper();
         self:RefreshRaidFrameIcons();
         self:RefreshRaidFrameTeammateTrinkets();
+        if addon.RefreshArenaSorting then addon.RefreshArenaSorting() end
         self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();
         self:RefreshArenaImportantAuraVoiceAnnouncements();
