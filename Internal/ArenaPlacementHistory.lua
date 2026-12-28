@@ -5,15 +5,37 @@ local history = {};
 addon.ArenaPlacementHistory = history;
 local rounds, current, serial = {}, nil, 0;
 local ended, engaged, inside;
+local db, runs, run;
+
+-- Keep traces with the selected AceDB profile, outside the exported settings table.
+local function SelectProfile()
+    db = db or SweepyBoop.db:RegisterNamespace("ArenaPlacement");
+    local profile = db.profile;
+    profile.runs = profile.runs or {};
+    if runs == profile.runs then return end
+    runs = profile.runs;
+    run = runs[#runs];
+    rounds = run and run.rounds or {};
+    current, ended, engaged, inside = nil, nil, nil, false;
+end
+
+local function StartRun()
+    rounds, serial, inside = {}, 0, true;
+    local version, build = GetBuildInfo();
+    run = {
+        started = time(), version = version, build = build, rounds = rounds,
+        stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
+    };
+    if #runs >= 5 then table.remove(runs, 1) end
+    runs[#runs + 1] = run;
+end
 
 local function Sync()
     if select(2, IsInInstance()) ~= "arena" then
         current, ended, engaged, inside = nil, nil, nil, false;
         return;
     end
-    if not inside then
-        rounds, serial, inside = {}, 0, true;
-    end
+    if not inside then StartRun() end
     local state, states = C_PvP.GetActiveMatchState(), Enum.PvPMatchState;
     if state == states.PostRound or state == states.Complete or state == states.Inactive then
         ended = true;
@@ -83,11 +105,13 @@ local function ExpectedOrder(plan)
     return table.concat(order, "/");
 end
 
+local phaseKey = { prep = "P", ready = "V", enter = "E", layout = "L", next = "N", exit = "X", before = "B", reapply = "R" };
+
 local function Trace(r, phase, row, order, result)
     local elapsed = GetTime() - r.start;
     local changed = order ~= r.lastOrder or r.goal ~= r.lastGoal or result ~= r.lastResult;
     if not changed and phase ~= "enter" and phase ~= "exit" then return end
-    local marker = ("%s:%s@+%.1fs"):format(phase, row, elapsed);
+    local marker = ("%s%s@%d"):format(phaseKey[phase] or "?", row, math.floor(elapsed + 0.5));
     if order and r.goal then
         if order ~= r.goal then
             r.first = r.first or marker;
@@ -111,6 +135,8 @@ local function Observe(phase, plan, slots, result)
     if not r then return end
     if phase == "ready" or phase == "apply" then
         r.want = plan.expected;
+        local config = SweepyBoop.db.profile.raidFrames;
+        r.bracket, r.position, r.sortBy = plan.prefix, config[plan.prefix .. "Position"], config[plan.prefix .. "SortBy"];
         local goal = ExpectedOrder(plan);
         if r.goal ~= goal then r.pending = nil end
         r.goal = goal;
@@ -144,21 +170,27 @@ function history.Sample(...)
     if not ok and current then current.incomplete = true end
 end
 
-function history.State()
-    local wasInside = inside;
-    pcall(Sync);
-    return not wasInside and inside;
+function history.State(enabled)
+    local ok = pcall(function()
+        SelectProfile();
+        if enabled then Sync() else inside, current, ended, engaged = false, nil, nil, nil end
+    end);
+    if ok and run then return run.stats end
 end
 
-function history.Report(output)
+function history.Note(reason)
+    if inside and run then run.lastStatus = reason end
+end
+
+function history.Report()
     for _, r in ipairs(rounds) do
-        output(("R%d%s want:%s prep:%s enter:%s layout:%s>%s exit:%s first:%s lost:%d/%d slots:%s recover:%s combats:%d"):format(
-            r.id, r.incomplete and "?" or "", r.want or "?", r.prep or "-", r.enter or "-",
-            r.layout or "-", r.next or "-", r.exit or "-", r.first or "-", r.losses, r.layouts, r.slots or "?",
-            r.recovery or "-", r.entries));
-        for i, line in ipairs(r.trace) do
-            if i == 2 and r.truncated then output("... earlier transitions omitted ...") end
-            output("R" .. r.id .. " " .. line);
+        local change = "";
+        if r.first then
+            change = " |cffffaa55" .. r.first .. "|r";
+            if r.recovery then change = change .. ">|cff77ff99" .. r.recovery .. "|r" end
         end
+        local flags = r.slots and r.slots:find("[-?]") and (" " .. r.slots) or "";
+        print(("|cff80dfffR%d%s|r %s:%s/%s/%s %d/%d C%d%s%s"):format(r.id, r.incomplete and "?" or "",
+            r.want or "?", r.prep or "-", r.enter or "-", r.exit or "-", r.losses, r.layouts, r.entries, flags, change));
     end
 end

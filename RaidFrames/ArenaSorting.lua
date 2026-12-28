@@ -292,8 +292,10 @@ local function Reconcile()
     if InCombatLockdown() then return end
     applying = true;
     local ok, err = pcall(function()
+        if history then stats = history.State(enabled) or stats end
         WatchParty();
         Apply();
+        if history then history.Note(reason) end
     end);
     applying = false;
     if not ok then
@@ -342,9 +344,7 @@ local function ResetStats()
 end
 
 events:SetScript("OnEvent", function(_, event)
-    if history and (event == "PLAYER_ENTERING_WORLD" or event == "PVP_MATCH_STATE_CHANGED") then
-        if history.State() then ResetStats() end
-    end
+    if history then stats = history.State(enabled) or stats end
     if not enabled then
         if event == "PLAYER_REGEN_ENABLED" then Reconcile() end
         return;
@@ -365,6 +365,7 @@ end);
 function addon.RefreshArenaSorting()
     local config = SweepyBoop.db.profile.raidFrames;
     local wanted = config.arena2v2Enabled or config.arena3v3Enabled;
+    if history then stats = history.State(wanted) or {} end
     if enabled == wanted then
         if enabled then Queue() end
         return;
@@ -372,8 +373,7 @@ function addon.RefreshArenaSorting()
     enabled = wanted;
     if enabled then
         reason = InCombatLockdown() and "waiting for combat to end" or "waiting for arena";
-        ResetStats();
-        if history then history.State() end
+        if not history or not stats.applied then ResetStats() end
         if not hooked then events:RegisterEvent("ADDON_LOADED") end
         TryHook();
         for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED",
@@ -391,13 +391,11 @@ if not addon.internal then return end
 
 SLASH_SBPLAYERLAST1 = "/sbplacement";
 SlashCmdList.SBPLAYERLAST = function()
-    Print(reason .. (active and (" | now: " .. Sample("status")) or ""));
-    if stats.applied then
-        Print(("applied %d | lost at locked layout %d/%d | lost next frame %d/%d | unreadable layouts %d"):format(
-            stats.applied, stats.lost, stats.layouts, stats.persisted, stats.checked, stats.unreadable or 0));
-        for _, key in ipairs({ "first", "immediate", "nextFrame", "exit" }) do
-            if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
-        end
+    if not stats.applied or stats.applied == 0 then
+        Print(reason);
+    else
+        Print(("A%d L%d/%d N%d/%d ?%d"):format(stats.applied, stats.lost, stats.layouts,
+            stats.persisted, stats.checked, stats.unreadable or 0));
     end
-    if history then history.Report(Print) end
+    if history then history.Report() end
 end;
