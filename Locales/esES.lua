@@ -76,6 +76,15 @@ local function ApplyTranslations(locale)
     L["Show the glowing stun icon while you are clean on stun DR."] = "Muestra el icono de aturdimiento brillante mientras no tienes DR de aturdimiento.";
     L["Anchor"] = "Ancla";
     L["Center"] = "Centro";
+    L["Sorting"] = "Ordenación";
+    L["Arena - 2v2"] = "Arena - 2c2";
+    L["Arena - 3v3"] = "Arena - 3c3";
+    L["Enable"] = "Activar";
+    L["Player position"] = "Posición del jugador";
+    L["Middle"] = "Centro";
+    L["Hidden"] = "Oculto";
+    L["Arrange vertical raid-style party frames outside combat."] = "Ordena los marcos de grupo verticales de estilo banda fuera de combate.";
+    L["With one teammate, player position determines the visible order."] = "En un grupo de dos, tu posición determina el orden de los marcos.";
     L["Top"] = "Arriba";
     L["Bottom"] = "Abajo";
     L["Left"] = "Izquierda";

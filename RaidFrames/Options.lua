@@ -893,7 +893,7 @@ addon.GetRaidFrameOptions = function(order)
             };
         end
         optionGroup.args.arenaSorting = {
-            order = 1.25, type = "group", name = "Arena sorting",
+            order = 1.25, type = "group", name = "Sorting",
             set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, addon.RefreshArenaSorting) end,
             args = {
                 two = Bracket("arena2v2", "Arena - 2v2", 1),

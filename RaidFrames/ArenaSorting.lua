@@ -7,7 +7,7 @@ local enabled, hooked, queued, active, ticker, hiddenPlayer;
 local stats, reason = {}, "off";
 
 local function Print(text)
-    print("|cff80dfff[Arena sorting]|r " .. text);
+    print("|cff80dfff[Sorting]|r " .. text);
 end
 
 local function Arena()
@@ -309,6 +309,6 @@ SlashCmdList.SBPLAYERLAST = function(msg)
             if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
         end
     else
-        Print("/sbplacement shows results. Configure under Raid frames > Arena sorting.");
+        Print("/sbplacement shows results. Configure under Raid frames > Sorting.");
     end
 end;
