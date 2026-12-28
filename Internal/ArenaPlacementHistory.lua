@@ -26,7 +26,6 @@ local function StartRun()
         started = time(), version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
     };
-    if #runs >= 5 then table.remove(runs, 1) end
     runs[#runs + 1] = run;
 end
 
@@ -44,7 +43,6 @@ local function Sync()
     if not current or ended or (engaged and state < states.Engaged) then
         serial = serial + 1;
         current = { id = serial, layouts = 0, losses = 0, start = GetTime(), trace = {}, entries = 0 };
-        if #rounds == 6 then table.remove(rounds, 1) end
         rounds[#rounds + 1] = current;
         ended = false;
     end
@@ -124,7 +122,6 @@ local function Trace(r, phase, row, order, result)
     local line = ("+%.1fs %s %s %s %s"):format(elapsed, phase, InCombatLockdown() and "locked" or "free",
         order or "?", result or "-");
     if r.goal and r.goal ~= r.lastGoal then line = line .. " want:" .. r.goal end
-    if #r.trace == 24 then table.remove(r.trace, 2); r.truncated = true end
     r.trace[#r.trace + 1] = line;
     r.lastOrder, r.lastGoal, r.lastResult = order, r.goal, result;
 end
@@ -183,7 +180,8 @@ function history.Note(reason)
 end
 
 function history.Report()
-    for _, r in ipairs(rounds) do
+    for i = math.max(1, #rounds - 5), #rounds do
+        local r = rounds[i];
         local change = "";
         if r.first then
             change = " |cffffaa55" .. r.first .. "|r";
