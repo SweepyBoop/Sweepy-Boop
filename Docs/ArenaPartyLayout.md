@@ -75,7 +75,7 @@ The primary report is `SweepyBoopDB.namespaces.ArenaPlacement.profiles[profileNa
 
 Arena visits append to the selected profile, oldest first. No automatic pruning: keep all recorded visits, rounds and transitions. WoW rewrites the SavedVariables file from the in-memory database, not by appending text. Reloading inside an arena starts a new segment without replacing the previous one. Each run has a start time, client version/build, `lastStatus`, `stats` and `rounds`. Profile reset or deletion can still remove history. Monitor file growth before introducing a retention policy.
 
-Manual pruning (internal only, outside arenas): `/sbclear` previews the selected profile's visit count and usage. `/sbclear keep 5` retains the newest five visits (any positive integer works); `/sbclear confirm` clears the selected profile's placement history. Settings and other profiles are untouched. Reload or log out to flush the change to disk.
+`/sbclear` (internal only) immediately clears all placement diagnostics for the current profile. Recording continues if enabled. Settings and other profiles are untouched. Reload or log out to flush the change to disk.
 
 `/sbplacement` is optional: one compact header and one line per round. `A` = applications, `L` = immediate losses/passes, `N` = persistent losses/follow-ups, `?` = unreadable layouts. `R2 2:2/2/1 4/4 C2` means expected row 2, prep/entry/exit 2/2/1, four losses in four passes, two combat entries. `L1@14>R2@28` means first mismatch at layout row 1 at +14s, recovery at reapply row 2 at +28s.
 

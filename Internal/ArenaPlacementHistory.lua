@@ -19,19 +19,11 @@ local function SelectProfile()
     current, ended, engaged, inside = nil, nil, nil, false;
 end
 
-function history.Prune(keep)
+function history.Clear()
     SelectProfile();
-    local count = #runs;
-    if not keep then return count end
-    local removed = math.max(0, count - keep);
-    if removed > 0 then
-        for i = 1, count - removed do runs[i] = runs[i + removed] end
-        for i = count, count - removed + 1, -1 do runs[i] = nil end
-    end
-    run = runs[#runs];
-    rounds = run and run.rounds or {};
-    current, ended, engaged, inside = nil, nil, nil, false;
-    return removed, #runs, run and run.stats;
+    wipe(runs);
+    rounds, serial = {}, 0;
+    run, current, ended, engaged, inside = nil, nil, nil, nil, false;
 end
 
 local function StartRun()
