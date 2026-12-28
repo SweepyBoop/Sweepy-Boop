@@ -193,7 +193,7 @@ local function Sample(phase)
     if phase == "next" then stats.nextFrame = entry end
     if phase == "exit" then stats.exit = entry end
     if result ~= "ok" and not stats.first then stats.first = entry end
-    if history and phase ~= "apply" and phase ~= "status" then history.Sample(phase, active, slots, result) end
+    if history and phase ~= "apply" and phase ~= "status" then history.Sample(phase, active, slots, result, detail) end
     return result;
 end
 

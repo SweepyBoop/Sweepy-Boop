@@ -26,30 +26,59 @@ function history.Clear()
     run, current, ended, engaged, inside = nil, nil, nil, nil, false;
 end
 
+local function Timestamp(stamp)
+    return date("%Y-%m-%d %H:%M:%S", stamp or time());
+end
+
 local function StartRun()
-    rounds, serial, inside = {}, 0, true;
     local version, build = GetBuildInfo();
+    local started = time();
+    local arena, _, _, _, _, _, _, instanceID = GetInstanceInfo();
+    rounds, serial, inside = {}, 0, true;
     run = {
-        started = time(), version = version, build = build, rounds = rounds,
+        schema = 2, started = started, startedLocal = Timestamp(started),
+        arena = arena, instanceID = instanceID, mode = "Arena",
+        version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
     };
     runs[#runs + 1] = run;
 end
 
+local function FinishRound(now)
+    if current and not current.ended then
+        current.ended, current.endedLocal = now, Timestamp(now);
+    end
+end
+
 local function Sync()
+    local now = time();
     if select(2, IsInInstance()) ~= "arena" then
+        if inside then
+            FinishRound(now);
+            run.left, run.leftLocal = now, Timestamp(now);
+        end
         current, ended, engaged, inside = nil, nil, nil, false;
         return;
     end
     if not inside then StartRun() end
+    run.lastSeen = now;
+    if run.mode ~= "Solo Shuffle" and C_PvP.IsSoloShuffle and C_PvP.IsSoloShuffle() then
+        run.mode = "Solo Shuffle";
+    end
     local state, states = C_PvP.GetActiveMatchState(), Enum.PvPMatchState;
     if state == states.PostRound or state == states.Complete or state == states.Inactive then
+        FinishRound(now);
+        if state == states.Complete and not run.completed then
+            run.completed, run.completedLocal = now, Timestamp(now);
+        end
         ended = true;
         return;
     end
     if not current or ended or (engaged and state < states.Engaged) then
+        FinishRound(now);
         serial = serial + 1;
-        current = { id = serial, layouts = 0, losses = 0, start = GetTime(), trace = {}, entries = 0 };
+        current = { id = serial, layouts = 0, losses = 0, start = GetTime(), trace = {}, entries = 0,
+            started = now, startedLocal = Timestamp(now), observedMidRound = state == states.Engaged };
         rounds[#rounds + 1] = current;
         ended = false;
     end
@@ -112,9 +141,10 @@ end
 
 local phaseKey = { prep = "P", ready = "V", enter = "E", layout = "L", next = "N", exit = "X", before = "B", reapply = "R" };
 
-local function Trace(r, phase, row, order, result)
+local function Trace(r, phase, row, order, result, detail)
     local elapsed = GetTime() - r.start;
-    local changed = order ~= r.lastOrder or r.goal ~= r.lastGoal or result ~= r.lastResult;
+    local changed = order ~= r.lastOrder or r.goal ~= r.lastGoal or result ~= r.lastResult
+        or (detail and detail ~= r.lastDetail);
     if not changed and phase ~= "enter" and phase ~= "exit" then return end
     local marker = ("%s%s@%d"):format(phaseKey[phase] or "?", row, math.floor(elapsed + 0.5));
     if order and r.goal then
@@ -126,14 +156,18 @@ local function Trace(r, phase, row, order, result)
             r.pending = nil;
         end
     end
-    local line = ("+%.1fs %s %s %s %s"):format(elapsed, phase, InCombatLockdown() and "locked" or "free",
+    local line = ("%s +%.3fs %s %s %s %s"):format(Timestamp(), elapsed, phase, InCombatLockdown() and "locked" or "free",
         order or "?", result or "-");
+    if detail then
+        line = line .. " | " .. detail;
+        r.lastDetail = detail;
+    end
     if r.goal and r.goal ~= r.lastGoal then line = line .. " want:" .. r.goal end
     r.trace[#r.trace + 1] = line;
     r.lastOrder, r.lastGoal, r.lastResult = order, r.goal, result;
 end
 
-local function Observe(phase, plan, slots, result)
+local function Observe(phase, plan, slots, result, detail)
     local r = Sync();
     if not r and phase == "exit" then r = current end
     if not r then return end
@@ -141,6 +175,8 @@ local function Observe(phase, plan, slots, result)
         r.want = plan.expected;
         local config = SweepyBoop.db.profile.raidFrames;
         r.bracket, r.position, r.sortBy = plan.prefix, config[plan.prefix .. "Position"], config[plan.prefix .. "SortBy"];
+        run.bracket = #plan.members == 3 and "3v3" or "2v2";
+        r.playerUnit = plan.player;
         local goal = ExpectedOrder(plan);
         if r.goal ~= goal then r.pending = nil end
         r.goal = goal;
@@ -166,7 +202,7 @@ local function Observe(phase, plan, slots, result)
     elseif phase == "exit" then
         r.exit = row;
     end
-    Trace(r, phase, row, order, result);
+    Trace(r, phase, row, order, result, detail);
 end
 
 function history.Sample(...)
@@ -183,7 +219,14 @@ function history.State(enabled)
 end
 
 function history.Note(reason)
-    if inside and run then run.lastStatus = reason end
+    if not inside or not run then return end
+    run.lastStatus = reason;
+    if current and not ended and current.lastStatus ~= reason then
+        current.lastStatus = reason;
+        current.statusChanges = current.statusChanges or {};
+        local changes = current.statusChanges;
+        changes[#changes + 1] = Timestamp() .. " " .. reason;
+    end
 end
 
 function history.Report()
