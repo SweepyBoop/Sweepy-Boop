@@ -234,6 +234,7 @@ local function Apply()
         if history then history.Sample("ready", active, slots) end
         return;
     end
+    if history and active then history.Sample("before", active, slots) end
     Restore();
     local offset = plan.top;
     for i, member in ipairs(plan.members) do
@@ -257,7 +258,7 @@ local function Apply()
     if plan.hide then labels[#labels] = "(player hidden)" end
     reason = table.concat(labels, " / ");
     plan.label = reason;
-    if history then history.Sample("ready", plan, slots) end
+    if history then history.Sample("apply", plan, slots) end
 end
 
 local Queue;
@@ -336,8 +337,14 @@ local function TryHook()
     end
 end
 
+local function ResetStats()
+    stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 };
+end
+
 events:SetScript("OnEvent", function(_, event)
-    if history and (event == "PLAYER_ENTERING_WORLD" or event == "PVP_MATCH_STATE_CHANGED") then history.State() end
+    if history and (event == "PLAYER_ENTERING_WORLD" or event == "PVP_MATCH_STATE_CHANGED") then
+        if history.State() then ResetStats() end
+    end
     if not enabled then
         if event == "PLAYER_REGEN_ENABLED" then Reconcile() end
         return;
@@ -365,7 +372,8 @@ function addon.RefreshArenaSorting()
     enabled = wanted;
     if enabled then
         reason = InCombatLockdown() and "waiting for combat to end" or "waiting for arena";
-        stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 };
+        ResetStats();
+        if history then history.State() end
         if not hooked then events:RegisterEvent("ADDON_LOADED") end
         TryHook();
         for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PLAYER_REGEN_DISABLED",
@@ -393,7 +401,9 @@ SlashCmdList.SBPLAYERLAST = function(msg)
         for _, key in ipairs({ "first", "immediate", "nextFrame", "exit" }) do
             if stats[key] and (key == "first" or stats[key] ~= stats.first) then Print(stats[key]) end
         end
+    elseif history and msg:match("^%d+$") then
+        history.Report(Print, tonumber(msg));
     else
-        Print("/sbplacement shows results. Configure under Raid frames > Sorting.");
+        Print("/sbplacement for summary, /sbplacement 2 for round 2. Configure under Raid frames > Sorting.");
     end
 end;

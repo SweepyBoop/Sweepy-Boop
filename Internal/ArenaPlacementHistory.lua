@@ -4,12 +4,15 @@ if not addon.internal or not addon.PROJECT_MAINLINE then return end
 local history = {};
 addon.ArenaPlacementHistory = history;
 local rounds, current, serial = {}, nil, 0;
-local ended, engaged;
+local ended, engaged, inside;
 
 local function Sync()
     if select(2, IsInInstance()) ~= "arena" then
-        current, ended, engaged = nil, nil, nil;
+        current, ended, engaged, inside = nil, nil, nil, false;
         return;
+    end
+    if not inside then
+        rounds, serial, inside = {}, 0, true;
     end
     local state, states = C_PvP.GetActiveMatchState(), Enum.PvPMatchState;
     if state == states.PostRound or state == states.Complete or state == states.Inactive then
@@ -18,7 +21,7 @@ local function Sync()
     end
     if not current or ended or (engaged and state < states.Engaged) then
         serial = serial + 1;
-        current = { id = serial, layouts = 0, losses = 0, start = GetTime() };
+        current = { id = serial, layouts = 0, losses = 0, start = GetTime(), trace = {}, entries = 0 };
         if #rounds == 6 then table.remove(rounds, 1) end
         rounds[#rounds + 1] = current;
         ended = false;
@@ -32,28 +35,34 @@ local function Read(value)
     return value;
 end
 
-local function PlayerRow(plan)
+local function VisibleOrder(plan)
     local party = CompactPartyFrame;
-    if not party or not Read(party:IsVisible()) then return "?" end
-    local tops, playerTop, hidden = {};
+    if not party or not Read(party:IsVisible()) then return end
+    local tops, units, playerTop, hidden = {}, {};
     for _, frame in ipairs(party.memberUnitFrames) do
-        local unit = Read(frame:GetAttribute("unit"));
         local shown = Read(frame:IsShown());
         if shown or (plan and plan.hide and frame == plan.members[#plan.members].frame) then
-            if not unit then return "?" end
+            local unit = Read(frame:GetAttribute("unit"));
+            if not unit then return end
             local player = unit == "player" or Read(UnitIsUnit(unit, "player"));
             if shown then
                 local top = Read(frame:GetTop()) * Read(frame:GetEffectiveScale());
-                if tops[top] then return "?" end
-                tops[top] = true;
+                if units[top] then return end
+                tops[#tops + 1] = top;
+                units[top] = player and "me" or unit;
                 if player then playerTop = top end
             elseif player then hidden = true end
         end
     end
-    if not playerTop then return hidden and "H" or "?" end
-    local row = 1;
-    for top in pairs(tops) do if top > playerTop then row = row + 1 end end
-    return tostring(row);
+    if not playerTop and not hidden then return end
+    if plan and #tops + (hidden and 1 or 0) ~= #plan.members then return end
+    table.sort(tops);
+    local order, row = {}, "H";
+    for i = #tops, 1, -1 do
+        order[#order + 1] = units[tops[i]];
+        if tops[i] == playerTop then row = tostring(#order) end
+    end
+    return row, table.concat(order, "/");
 end
 
 local function Protection(slots, count)
@@ -65,35 +74,69 @@ local function Protection(slots, count)
     return table.concat(flags);
 end
 
+local function ExpectedOrder(plan)
+    local order = {};
+    for _, member in ipairs(plan.members) do
+        if member.unit ~= plan.player then order[#order + 1] = member.unit
+        elseif not plan.hide then order[#order + 1] = "me" end
+    end
+    return table.concat(order, "/");
+end
+
+local function Trace(r, phase, row, order, result)
+    local elapsed = GetTime() - r.start;
+    local changed = order ~= r.lastOrder or r.goal ~= r.lastGoal or result ~= r.lastResult;
+    if not changed and phase ~= "enter" and phase ~= "exit" then return end
+    local marker = ("%s:%s@+%.1fs"):format(phase, row, elapsed);
+    if order and r.goal then
+        if order ~= r.goal then
+            r.first = r.first or marker;
+            r.pending = r.goal;
+        elseif r.pending == r.goal then
+            r.recovery = r.recovery or marker;
+            r.pending = nil;
+        end
+    end
+    local line = ("+%.1fs %s %s %s %s"):format(elapsed, phase, InCombatLockdown() and "locked" or "free",
+        order or "?", result or "-");
+    if r.goal and r.goal ~= r.lastGoal then line = line .. " want:" .. r.goal end
+    if #r.trace == 24 then table.remove(r.trace, 2); r.truncated = true end
+    r.trace[#r.trace + 1] = line;
+    r.lastOrder, r.lastGoal, r.lastResult = order, r.goal, result;
+end
+
 local function Observe(phase, plan, slots, result)
-    local round = Sync();
-    if not round and phase == "exit" then round = current end
-    if not round then return end
-    if phase == "ready" and plan then
-        round.want = plan.expected;
+    local r = Sync();
+    if not r and phase == "exit" then r = current end
+    if not r then return end
+    if phase == "ready" or phase == "apply" then
+        r.want = plan.expected;
+        local goal = ExpectedOrder(plan);
+        if r.goal ~= goal then r.pending = nil end
+        r.goal = goal;
         local ok, flags = pcall(Protection, slots, #plan.members);
-        round.slots = ok and flags or "?";
-        if round.enter then return end
+        r.slots = ok and flags or "?";
+        result = "ok";
+        if phase == "apply" then phase = r.enter and "reapply" or "prep" end
     end
-    local ok, row = pcall(PlayerRow, plan);
-    if not ok then row = "?" end
-    if phase == "ready" then
-        round.prep = row;
-        return;
+    local ok, row, order = pcall(VisibleOrder, plan);
+    if not ok or not row then row, order = "?", nil end
+    if phase == "before" and (not r.goal or order == r.lastOrder) then return end
+    if phase == "ready" or phase == "prep" then
+        if not r.enter then r.prep = row end
     elseif phase == "enter" then
-        round.enter = round.enter or row;
+        r.enter = r.enter or row;
+        r.entries = r.entries + 1;
     elseif phase == "layout" then
-        round.layouts = round.layouts + 1;
-        if result == "lost" then round.losses = round.losses + 1 end
-        round.layout = row;
+        r.layouts = r.layouts + 1;
+        if result == "lost" then r.losses = r.losses + 1 end
+        r.layout, r.next = row, nil;
     elseif phase == "next" then
-        round.next = row;
+        r.next = row;
     elseif phase == "exit" then
-        round.exit = row;
+        r.exit = row;
     end
-    if not round.first and round.want and row ~= "?" and row ~= round.want then
-        round.first = ("%s:%s@+%.1fs"):format(phase, row, GetTime() - round.start);
-    end
+    Trace(r, phase, row, order, result);
 end
 
 function history.Sample(...)
@@ -102,13 +145,26 @@ function history.Sample(...)
 end
 
 function history.State()
+    local wasInside = inside;
     pcall(Sync);
+    return not wasInside and inside;
 end
 
-function history.Report(output)
+function history.Report(output, id)
     for _, r in ipairs(rounds) do
-        output(("R%d%s want:%s prep:%s enter:%s layout:%s>%s exit:%s first:%s lost:%d/%d slots:%s"):format(
-            r.id, r.incomplete and "?" or "", r.want or "?", r.prep or "-", r.enter or "-",
-            r.layout or "-", r.next or "-", r.exit or "-", r.first or "-", r.losses, r.layouts, r.slots or "?"));
+        if not id or r.id == id then
+            output(("R%d%s want:%s prep:%s enter:%s layout:%s>%s exit:%s first:%s lost:%d/%d slots:%s recover:%s combats:%d"):format(
+                r.id, r.incomplete and "?" or "", r.want or "?", r.prep or "-", r.enter or "-",
+                r.layout or "-", r.next or "-", r.exit or "-", r.first or "-", r.losses, r.layouts, r.slots or "?",
+                r.recovery or "-", r.entries));
+            if id then
+                for i, line in ipairs(r.trace) do
+                    if i == 2 and r.truncated then output("... earlier transitions omitted ...") end
+                    output(line);
+                end
+                return;
+            end
+        end
     end
+    if id then output("No recorded round " .. id .. ". Use /sbplacement to list rounds.") end
 end
