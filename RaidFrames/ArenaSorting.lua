@@ -46,7 +46,8 @@ local function Restore()
         originals[frame] = nil;
     end
     if hiddenPlayer then
-        if not Read(hiddenPlayer:IsShown()) and Read(hiddenPlayer:GetAttribute("unit")) == "player" then
+        local unit = Read(hiddenPlayer:GetAttribute("unit"));
+        if not Read(hiddenPlayer:IsShown()) and unit and Read(UnitExists(unit)) then
             hiddenPlayer:Show();
         end
         hiddenPlayer = nil;
@@ -54,10 +55,11 @@ local function Restore()
     active = nil;
 end
 
-local function Assignment(config, prefix, n)
+local function Assignment(config, prefix, player, teammates)
     local position = config[prefix .. "Position"];
-    local first, second = "party1", "party2";
-    if n == 3 then
+    local first, second = teammates[1], teammates[2];
+    if second then
+        if second < first then first, second = second, first end
         local sort = config.arena3v3SortBy;
         local compare = sort == "Role" and CRFSort_Role or sort == "Alphabetical" and CRFSort_Alphabetical;
         if compare then
@@ -65,9 +67,9 @@ local function Assignment(config, prefix, n)
             if ok and not (issecretvalue and issecretvalue(before)) and before then first, second = second, first end
         end
     end
-    local row = position == "Top" and 1 or position == "Middle" and 2 or n;
-    local order = { player = row, [first] = row == 1 and 2 or 1 };
-    if n == 3 then order[second] = row == 3 and 2 or 3 end
+    local row = position == "Top" and 1 or position == "Middle" and 2 or #teammates + 1;
+    local order = { [player] = row, [first] = row == 1 and 2 or 1 };
+    if second then order[second] = row == 3 and 2 or 3 end
     return order, position == "Hidden";
 end
 
@@ -78,30 +80,40 @@ local function Plan()
     if EditModeManagerFrame:ShouldRaidFrameUseHorizontalRaidGroups(party.groupType) then
         return nil, "vertical layout required";
     end
-    local n = GetNumGroupMembers();
-    if IsInRaid() or (n ~= 2 and n ~= 3) then return nil, "waiting for 2 or 3 players" end
-    local config = SweepyBoop.db.profile.raidFrames;
-    local prefix = n == 2 and "arena2v2" or "arena3v3";
-    if not config[prefix .. "Enabled"] then return nil, "disabled for this bracket" end
-    local order, hide = Assignment(config, prefix, n);
-    local plan = { party = party, members = {}, extras = {}, top = Read(party.title:GetHeight()), hide = hide };
-    local native, count = {}, 0;
+    -- Arena party frames can use raid tokens, including for the player.
+    local plan = { party = party, members = {}, extras = {}, top = Read(party.title:GetHeight()) };
+    local native, members, teammates = {}, {}, {};
+    local player, n = nil, 0;
     for i, frame in ipairs(party.memberUnitFrames) do
         if Read(frame:IsShown()) then
             local unit = Read(frame:GetAttribute("unit"));
-            local index = order[unit];
-            if not index or plan.members[index] or not Read(UnitExists(unit)) then return nil, "roster in flux" end
+            if not unit or members[unit] or not Read(UnitExists(unit)) then return nil, "roster in flux" end
+            if unit == "player" or Read(UnitIsUnit(unit, "player")) then
+                if player then return nil, "duplicate player frame" end
+                player = unit;
+            else
+                teammates[#teammates + 1] = unit;
+            end
             local w, h = Read(frame:GetWidth()), Read(frame:GetHeight());
             if w <= 0 or h <= 0 or (plan.width and (w ~= plan.width or h ~= plan.height)) then
                 return nil, "waiting for uniform member sizes";
             end
             plan.width, plan.height = w, h;
-            count = count + 1;
-            native[frame] = count;
-            plan.members[index] = { frame = frame, unit = unit, id = i };
+            n = n + 1;
+            native[frame] = n;
+            members[unit] = { frame = frame, unit = unit, id = i };
         end
     end
-    if count ~= n then return nil, "waiting for all members" end
+    local shuffle = C_PvP.IsSoloShuffle and C_PvP.IsSoloShuffle();
+    if not player or (n ~= 2 and n ~= 3) or (shuffle and n ~= 3) then
+        return nil, ("waiting for friendly roster: %d shown, player %s"):format(n, player or "missing");
+    end
+    local config = SweepyBoop.db.profile.raidFrames;
+    local prefix = n == 2 and "arena2v2" or "arena3v3";
+    if not config[prefix .. "Enabled"] then return nil, "disabled for this bracket" end
+    local order, hide = Assignment(config, prefix, player, teammates);
+    plan.hide, plan.player = hide, player;
+    for unit, member in pairs(members) do plan.members[order[unit]] = member end
 
     -- Keep the border and pet chain attached to their original visual rows.
     local function PreserveRow(frame)
@@ -142,7 +154,7 @@ local function Inspect(plan)
         if relative ~= slots[i] or Read(frame:GetNumPoints()) ~= 1 or Read(point) ~= "TOP" or
             Read(other) ~= "TOP" or Read(x) ~= 0 or Read(y) ~= 0 then
             result = "lost";
-        elseif result == "ok" and (unit ~= member.unit or Read(frame:IsShown()) ~= (not plan.hide or member.unit ~= "player")) then
+        elseif result == "ok" and (unit ~= member.unit or Read(frame:IsShown()) ~= (not plan.hide or member.unit ~= plan.player)) then
             result = "changed";
         end
         detail[i] = ("m%d:%s->s%d=%s"):format(member.id, unit or "nil", i, label);
