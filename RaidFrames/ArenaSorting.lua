@@ -1,5 +1,5 @@
 local _, addon = ...;
-if not addon.internal or not addon.PROJECT_MAINLINE then return end
+if not addon.PROJECT_MAINLINE then return end
 
 local events = CreateFrame("Frame");
 local slots, originals = {}, {};
@@ -193,7 +193,7 @@ local function Apply()
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
     if plan.hide then labels[#labels] = "(player hidden)" end
     reason = table.concat(labels, " / ");
-    if stats.applied == 1 then Print(reason) end
+    if addon.internal and stats.applied == 1 then Print(reason) end
 end
 
 local function Reconcile()
@@ -218,7 +218,7 @@ end
 local function OnLayout(frame)
     if not enabled or not frame or frame ~= CompactPartyFrame then return end
     if not InCombatLockdown() then Queue(); return end
-    if not active or not Arena() then return end
+    if not addon.internal or not active or not Arena() then return end
     local plan, run = active, stats;
     run.layouts = run.layouts + 1;
     local lost = Sample("layout") == "lost";
@@ -254,7 +254,7 @@ events:SetScript("OnEvent", function(_, event)
     if event == "ADDON_LOADED" and not hooked then return end
     if event == "UNIT_NAME_UPDATE" and (not Arena() or SweepyBoop.db.profile.raidFrames.arena3v3SortBy == "Group") then return end
     if event == "PLAYER_REGEN_DISABLED" then
-        if active and Arena() then
+        if addon.internal and active and Arena() then
             Sample("enter");
             StopTicker();
             ticker = C_Timer.NewTicker(0.5, function()
@@ -265,7 +265,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "PLAYER_REGEN_ENABLED" then
         StopTicker();
-        if active and Arena() then Sample("exit") end
+        if addon.internal and active and Arena() then Sample("exit") end
     end
     Queue();
 end);
@@ -294,6 +294,8 @@ function addon.RefreshArenaSorting()
         if InCombatLockdown() then reason = "restore pending until combat ends" else Reconcile() end
     end
 end
+
+if not addon.internal then return end
 
 SLASH_SBPLAYERLAST1 = "/sbplacement";
 SlashCmdList.SBPLAYERLAST = function(msg)

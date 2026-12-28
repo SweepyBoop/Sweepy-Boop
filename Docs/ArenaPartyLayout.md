@@ -54,7 +54,7 @@ Source baseline: `wow-ui-source` Retail 12.1.7 (71586), `1b7e7107d`. Paths below
 `followed by` counts visible locked layouts with each signal at least once while still locked, within 250 ms and before the next party layout, including layouts omitted from the three detail lines. Detailed windows may overlap. Compare counts against `locked`, not combat entries. A zero pet-frame count with full coverage and positive layout-end counts argues against relying on pet-frame callbacks alone.
 ### Remaining milestones
 
-- [x] Implement vertical player-last prototype in `Internal/ArenaPlayerLast.lua`. Lua 5.1 mocks covered 2v2/3v3, border/pet anchors, overwrite detection, deferred restore, exit, combat race, inaccessible values and invalid rosters. Live validation pending.
+- [x] Implement vertical player-last prototype in `RaidFrames/ArenaSorting.lua`. Lua 5.1 mocks covered 2v2/3v3, border/pet anchors, overwrite detection, deferred restore, exit, combat race, inaccessible values and invalid rosters. Live validation pending.
 - [ ] Run the persistence test in 2v2 and 3v3. Record traces and decide whether secure repair is necessary.
 - [ ] Verify Solo Shuffle roster changes, horizontal layout, borders, pets, supported preferences and restoration.
 - [ ] If needed, prove a secure repair trigger and repeat the failing case with repair enabled.
@@ -80,7 +80,7 @@ Save all summary lines before reload. We retain the first and latest two visible
 
 ## Phase 1: does the binding survive lockdown?
 
-Update the internal Retail addon and reload. Use **vertical raid-style party frames**. **Raid frames > Arena sorting** contains separate 2v2 and 3v3 settings saved per internal profile. For the original player-last baseline select Bottom in the bracket being tested. Also verify Middle in 3v3, Hidden and restoration, and 3v3 role/name ordering. No activation command is needed. The option and placement module are unavailable in public builds. Switching profiles or toggling the option applies outside combat; disabling restores native anchors. Leaving arena restores native placement without disabling the option.
+Update the internal Retail addon and reload. Use **vertical raid-style party frames**. **Raid frames > Arena sorting** is available in all Retail builds. The 2v2 and 3v3 toggles are saved per profile, both off by default for public users and on by default for `addon.internal`. No activation command is needed. Only internal builds have `/sbplacement` and combat tracing. For the original player-last baseline select Bottom in the bracket being tested. Also verify Middle in 3v3, Hidden and restoration, and 3v3 role/name ordering. Switching profiles or toggling the option applies outside combat; disabling restores native anchors. Leaving arena restores native placement without disabling the option.
 
 Check the one-time order message, then run `/sbplacement` after the match **before reloading**. This is a read-only summary, not a toggle. Save all output, including any `unknown` or `changed` lines. Reloading or disabling and re-enabling starts fresh diagnostics without changing the saved preference. The separate `/sblayout` probe is optional.
 

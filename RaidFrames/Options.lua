@@ -863,7 +863,7 @@ addon.GetRaidFrameOptions = function(order)
         },
     };
 
-    if addon.internal and addon.RefreshArenaSorting then
+    if addon.RefreshArenaSorting then
         local function Bracket(prefix, title, order)
             local three = prefix == "arena3v3";
             local function Disabled() return not SweepyBoop.db.profile.raidFrames[prefix .. "Enabled"] end
