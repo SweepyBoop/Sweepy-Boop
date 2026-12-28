@@ -101,4 +101,5 @@ Macros\Options.lua
 Internal\HideHotKeys.lua
 Internal\FocusMacros.lua
 Internal\ArenaPartyLayoutProbe.lua
+Internal\ArenaPlacementHistory.lua
 RaidFrames\ArenaSorting.lua
