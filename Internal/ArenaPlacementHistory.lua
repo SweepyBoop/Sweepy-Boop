@@ -6,6 +6,39 @@ addon.ArenaPlacementHistory = history;
 local rounds, current, serial = {}, nil, 0;
 local ended, engaged, inside;
 local db, runs, run;
+local watched = {};
+local pending;
+local triggerEvents = { GROUP_ROSTER_UPDATE = true, UNIT_PET = true, PLAYER_ENTERING_WORLD = true, LFG_UPDATE = true };
+
+-- Keep only Blizzard source locations, not the raw stack or event payloads.
+local function LayoutCaller()
+    local stack = debugstack(2, 24, 0);
+    if issecretvalue and issecretvalue(stack) then return "restricted" end
+    local path = {};
+    for file, line in stack:gmatch('([%w_]+)%.lua["%]]*:(%d+)') do
+        if file == "CompactPartyFrame" or file == "Blizzard_CompactRaidFrameContainer"
+            or file == "EditModeSystemTemplates" or file == "EditModeManager" then
+            path[#path + 1] = file .. ":" .. line;
+        end
+    end
+    return #path > 0 and table.concat(path, " <- ") or "unknown";
+end
+
+local function WatchHandler(frame, source)
+    if not frame or watched[frame] then return end
+    frame:HookScript("OnEvent", function(_, event, unit)
+        local pass = pending;
+        if not pass or not triggerEvents[event] then return end
+        pending = nil;
+        if not inside or pass ~= run.passes[#run.passes] or pass.immediate.tick ~= GetTime() then return end
+        pass.handlerReturn = source .. ":" .. event;
+        if event == "UNIT_PET" and not (issecretvalue and issecretvalue(unit)) and type(unit) == "string"
+            and (unit == "player" or unit:match("^party%d+$") or unit:match("^raid%d+$")) then
+            pass.petOwnerToken = unit;
+        end
+    end);
+    watched[frame] = true;
+end
 
 -- Keep traces with the selected AceDB profile, outside the exported settings table.
 local function SelectProfile()
@@ -36,7 +69,7 @@ local function StartRun()
     local arena, _, _, _, _, _, _, instanceID = GetInstanceInfo();
     rounds, serial, inside = {}, 0, true;
     run = {
-        schema = 3, started = started, startedLocal = Timestamp(started), passes = {},
+        schema = 4, started = started, startedLocal = Timestamp(started), passes = {},
         arena = arena, instanceID = instanceID, mode = "Arena",
         version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
@@ -187,9 +220,12 @@ local function Observe(phase, plan, slots, result, detail, pass)
             expected = r and r.goal, plan = plan and ExpectedOrder(plan),
         };
         if phase == "layout" then
-            pass = { immediate = sample };
+            local readable, caller = pcall(LayoutCaller);
+            pass = { immediate = sample, caller = readable and caller or "unknown" };
             run.passes[#run.passes + 1] = pass;
+            pending = pass;
         elseif pass then
+            if pending == pass then pending = nil end
             pass.followup = sample;
             if pass.immediate.round ~= sample.round then return end
         end
@@ -239,6 +275,12 @@ function history.State(enabled)
     local ok = pcall(function()
         SelectProfile();
         if enabled then Sync() else inside, current, ended, engaged = false, nil, nil, nil end
+        if not inside then
+            pending = nil;
+        elseif not InCombatLockdown() then
+            WatchHandler(CompactRaidFrameContainer, "raid");
+            WatchHandler(CompactPartyFrame, "party");
+        end
     end);
     if ok and run then return run.stats end
 end

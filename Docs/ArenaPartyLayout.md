@@ -8,6 +8,12 @@ SweepyBoop positions Blizzard's existing vertical raid-style friendly party fram
 
 The earlier phase-aware Shuffle log (Maldraxxus Coliseum) recorded six locked resets: two in `PostRound`, four in `StartUp` and none in `Engaged`. All three observed combat entries had the player in the configured middle row. This explains the reported post-round symptom without establishing that active play is immune to resets.
 
+## Identifying the trigger
+
+Schema 4 adds `caller` to each locked pass: a filtered chain of Blizzard file/line locations captured during the layout, or `unknown`/`restricted`. `handlerReturn` is the first observed relevant container event handler returning in the same frame after that pass, before another pass or its deferred check. `petOwnerToken` is included for a readable friendly `UNIT_PET` token only. These are internal diagnostic post-hooks, not repair triggers. No raw stacks, names or GUIDs are saved.
+
+On build 71586, check `Blizzard_CompactRaidFrameContainer.lua:63` for roster, `:68` for pet, `:72` for world/LFG, and `CompactPartyFrame.lua:36` for the party roster handler. `:207` alone only identifies `TryUpdate`, not its caller. Cross-check the stack against `handlerReturn` and the exact client build. Same-frame proximity alone is not proof; a missing or conflicting signal is inconclusive. Prioritize Engaged passes with a readable wrong order on both samples.
+
 ## When to reopen the investigation
 
 Investigate if the order is wrong when play begins, changes during active gameplay, or fails to recover for the next round. A death report or an anchor-loss count alone is not enough: check the match phase and actual visible order. A preparation delay that resolves before play begins is not a gameplay failure.
