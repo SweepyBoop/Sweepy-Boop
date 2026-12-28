@@ -879,15 +879,16 @@ addon.GetRaidFrameOptions = function(order)
                         values = { Top = "Top", Middle = three and "Middle" or nil, Bottom = "Bottom", Hidden = "Hidden" },
                         sorting = three and { "Top", "Middle", "Bottom", "Hidden" } or { "Top", "Bottom", "Hidden" },
                     },
-                    arena3v3SortBy = three and {
+                    [prefix .. "SortBy"] = {
                         type = "select", name = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY, order = 3, disabled = Disabled,
+                        desc = not three and "With one teammate, player position determines the visible order." or nil,
                         values = {
                             Role = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ROLE,
                             Group = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_GROUP,
                             Alphabetical = HUD_EDIT_MODE_SETTING_UNIT_FRAME_SORT_BY_SETTING_ALPHABETICAL,
                         },
                         sorting = { "Role", "Group", "Alphabetical" },
-                    } or nil,
+                    },
                 },
             };
         end

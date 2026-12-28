@@ -9,7 +9,6 @@ function addon.RemoveObsoleteProfileSettings(profile)
         raidFrames.arenaRaidFrameSortOrder = nil;
         raidFrames.arena2v2Reverse = nil;
         raidFrames.arena3v3Reverse = nil;
-        raidFrames.arena2v2SortBy = nil;
         if raidFrames.arena2v2Position == "Middle" then raidFrames.arena2v2Position = "Bottom" end
         for i = 1, #addon.RAID_BUFF_BAR_NAMES do
             local prefix = "buffBar" .. i;
