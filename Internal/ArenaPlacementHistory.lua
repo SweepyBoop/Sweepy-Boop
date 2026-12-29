@@ -69,7 +69,7 @@ local function StartRun()
     local arena, _, _, _, _, _, _, instanceID = GetInstanceInfo();
     rounds, serial, inside = {}, 0, true;
     run = {
-        schema = 6, started = started, startedLocal = Timestamp(started), passes = {},
+        schema = 7, started = started, startedLocal = Timestamp(started), passes = {},
         arena = arena, instanceID = instanceID, mode = "Arena",
         version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },

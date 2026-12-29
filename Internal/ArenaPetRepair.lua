@@ -30,12 +30,21 @@ local transition = [[
         if not member:IsVisible() or member:GetAttribute("unit") ~= unit or not UnitExists(unit) then
             self:SetAttribute("outcome", "roster"); return
         end
-        if not slot:IsProtected() or member:GetWidth() ~= slot:GetWidth() or member:GetHeight() ~= slot:GetHeight() then
+        local id = self:GetAttribute("id"..i)
+        local protected, explicit = slot:IsProtected()
+        local w, h = member:GetWidth(), member:GetHeight()
+        local sw, sh
+        -- An unprotected handle may not permit size reads during lockdown.
+        if protected then sw, sh = slot:GetWidth(), slot:GetHeight() end
+        if not protected or w ~= sw or h ~= sh then
+            local detail = "m"..id.."->s"..i.." protected="..tostring(protected).." explicit="..tostring(explicit)
+            detail = detail.." w="..tostring(w).."/"..tostring(sw).." dw="..tostring(w and sw and w-sw)
+            detail = detail.." h="..tostring(h).."/"..tostring(sh).." dh="..tostring(h and sh and h-sh)
+            self:SetAttribute("mismatch", detail)
             self:SetAttribute("outcome", "geometry"); return
         end
         local a, relative, b, x, y = member:GetPoint(1)
         local points = member:GetNumPoints()
-        local id = self:GetAttribute("id"..i)
         if points ~= 1 or a ~= "TOP" or x ~= 0 then
             self:SetAttribute("mismatch", "m"..id.." count="..tostring(points).." point="..tostring(a).." x="..tostring(x))
             self:SetAttribute("outcome", "points"); return
