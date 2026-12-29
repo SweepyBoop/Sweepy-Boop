@@ -16,7 +16,7 @@
 
 - Prefer simple, event-driven solutions. Avoid unnecessary polling, timers, and speculative workarounds.
 - Respect combat lockdown and secret-value restrictions. Never perform protected writes from ordinary Lua during lockdown.
-- Keep experimental diagnostics internal and out of public releases.
+- Keep gameplay logic shared between public and internal builds. Reserve `addon.internal` and `Internal/` for logging and diagnostics, not feature implementations. Verify that release TOC filtering retains gameplay modules.
 - Other addons may inform research, but design and implement solutions independently.
 
 ## Documentation

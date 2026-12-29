@@ -1,5 +1,5 @@
 local _, addon = ...;
-if not addon.internal or not addon.PROJECT_MAINLINE then return end
+if not addon.PROJECT_MAINLINE then return end
 
 -- One restricted writer, two callers. Only an out-of-combat Execute can
 -- authorize a fresh plan. State changes must first recognize a native reset.
@@ -9,11 +9,14 @@ local driver, count, armed, prepared, status = nil, 0, nil, nil, "off";
 
 local transition = [[
     if not self:GetAttribute("armed") or SecureCmdOptionParse("[combat] yes; no") ~= "yes" then return end
-    self:SetAttribute("serial", (self:GetAttribute("serial") or 0) + 1)
-    self:SetAttribute("trigger", self:GetAttribute(stateid)..":"..newstate)
-    self:SetAttribute("outcome", "checking")
+    local trace = self:GetAttribute("trace")
+    if trace then
+        self:SetAttribute("serial", (self:GetAttribute("serial") or 0) + 1)
+        self:SetAttribute("trigger", self:GetAttribute(stateid)..":"..newstate)
+        self:SetAttribute("outcome", "checking")
+    end
     local result = self:RunAttribute("applyLayout", false)
-    self:SetAttribute("outcome", result or "no result")
+    if trace then self:SetAttribute("outcome", result or "no result") end
 ]];
 
 -- Restricted closures scrub arguments and results. Pass a reference key,
@@ -79,7 +82,9 @@ local applyLayout = [[
             local expectedTop = (id == 1 and bt or bb) + offset
             targetError = math.max(targetError, math.abs(mx-sx)*scale, math.abs(mt-st)*scale)
             nativeError = math.max(nativeError, math.abs(mx-bx)*scale, math.abs(mt-expectedTop)*scale)
-            coords = coords.." "..label.." center/top="..mx..","..mt.."/"..sx..","..st
+            if self:GetAttribute("trace") then
+                coords = coords.." "..label.." center/top="..mx..","..mt.."/"..sx..","..st
+            end
             local a, relative, b, x, y = member:GetPoint(1)
             if member:GetNumPoints() ~= 1 or a ~= "TOP" or (relative and relative ~= base)
                 or b ~= edge or x ~= 0 or not y or not (math.abs(y-offset) <= 0.01) then
@@ -135,7 +140,7 @@ local applyLayout = [[
         end
     end
     if not fresh and lead and (matched ~= 1 or lead:GetNumPoints() ~= 1) then return "dependency:lead" end
-    if not fresh then self:SetAttribute("outcome", "writing") end
+    if not fresh and self:GetAttribute("trace") then self:SetAttribute("outcome", "writing") end
     for i = 1, n do
         local member = self:GetFrameRef("member"..i)
         if fresh then member:ClearAllPoints() end
@@ -168,6 +173,7 @@ end
 local function Configure(plan, slots, originals)
     if not driver then
         driver = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate");
+        driver:SetAttribute("trace", not not addon.internal);
         driver:SetAttribute("bounds", bounds);
         driver:SetAttribute("applyLayout", applyLayout);
     end
@@ -263,6 +269,8 @@ function repair.Arm(plan)
     driver:SetAttribute("armed", true);
     armed, status = plan, "armed";
 end
+
+if not addon.internal then return end
 
 function repair.Snapshot()
     if not armed then return status end

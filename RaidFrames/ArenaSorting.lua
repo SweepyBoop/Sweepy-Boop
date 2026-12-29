@@ -6,7 +6,7 @@ local slots, originals = {}, {};
 local enabled, hooked, queued, active, applying, hiddenPlayer;
 local stats, reason = {}, "off";
 local history = addon.internal and addon.ArenaPlacementHistory;
-local repair = addon.internal and addon.ArenaPetRepair;
+local repair = addon.ArenaPetRepair;
 local watched = {};
 
 local function Print(text)
@@ -188,6 +188,7 @@ end
 local function Sample(phase, pass)
     local ok, result, detail = pcall(Inspect, active);
     if not ok then result, detail = "unknown", "unreadable" end
+    if phase == "apply" and not history then return result end
     local entry = ("%.2f %s %s %s %s"):format(GetTime(), phase, InCombatLockdown() and "locked" or "free", result, detail);
     if phase == "layout" then
         stats.immediate = entry;
@@ -276,7 +277,7 @@ local function Apply()
     active = plan;
     if Sample("apply") ~= "ok" then Restore(); reason = "binding verification failed"; return end
     if prepared then repair.Arm(plan) end
-    stats.applied = stats.applied + 1;
+    if history then stats.applied = stats.applied + 1 end
     local labels = {};
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
     if plan.hide then labels[#labels] = "(player hidden)" end
