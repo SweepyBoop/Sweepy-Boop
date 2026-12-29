@@ -15,6 +15,9 @@ local transition = [[
     self:SetAttribute("mismatch", nil)
     local party = self:GetFrameRef("party")
     local n = self:GetAttribute("count")
+    local scale = party:GetEffectiveScale()
+    self:SetAttribute("peakPx", nil)
+    self:SetAttribute("scale", scale)
     if not party:IsVisible() then self:SetAttribute("outcome", "hidden"); return end
     for i = 1, self:GetAttribute("unused") do
         if self:GetFrameRef("unused"..i):IsShown() then self:SetAttribute("outcome", "roster"); return end
@@ -22,6 +25,9 @@ local transition = [[
     -- Accept only a complete native vertical chain or our own complete plan.
     -- Each member has exactly one TOP point. Replace it in place so a
     -- rejected SetPoint cannot leave a button with no anchor.
+    -- Slots use party coordinates. Compare each live member to its own plan,
+    -- not the slot's rounded size. Check local gaps AND each stacked boundary.
+    local drift, peak, limit = 0, 0, 0.5
     local native, bound, mismatch = true, true, ""
     for i = 1, n do
         local member = self:GetFrameRef("member"..i)
@@ -32,17 +38,22 @@ local transition = [[
         end
         local id = self:GetAttribute("id"..i)
         local protected, explicit = slot:IsProtected()
-        local w, h = member:GetWidth(), member:GetHeight()
-        local sw, sh
-        -- An unprotected handle may not permit size reads during lockdown.
-        if protected then sw, sh = slot:GetWidth(), slot:GetHeight() end
-        if not protected or w ~= sw or h ~= sh then
-            local detail = "m"..id.."->s"..i.." protected="..tostring(protected).." explicit="..tostring(explicit)
-            detail = detail.." w="..tostring(w).."/"..tostring(sw).." dw="..tostring(w and sw and w-sw)
-            detail = detail.." h="..tostring(h).."/"..tostring(sh).." dh="..tostring(h and sh and h-sh)
-            self:SetAttribute("mismatch", detail)
+        local ms = member:GetEffectiveScale()
+        local ss = protected and explicit and slot:GetEffectiveScale()
+        local h, planned = member:GetHeight(), self:GetAttribute("height"..i)
+        if not protected or not explicit or not scale or not (scale > 0) or ms ~= scale or ss ~= scale
+            or not h or not (h > 0) or not planned or not (planned > 0) then
+            self:SetAttribute("mismatch", "m"..id.."->s"..i.." protected="..tostring(protected).." explicit="..tostring(explicit)
+                .." member/slotScale="..tostring(ms).."/"..tostring(ss).." h="..tostring(h).."/"..tostring(planned))
             self:SetAttribute("outcome", "geometry"); return
         end
+        local delta = (h-planned)*scale
+        drift = drift + delta
+        if not (math.abs(delta) <= limit and math.abs(drift) <= limit) then
+            self:SetAttribute("mismatch", "m"..id.."->s"..i.." h="..h.."/"..planned.." rowPx="..delta.." driftPx="..drift)
+            self:SetAttribute("outcome", "geometry"); return
+        end
+        peak = math.max(peak, math.abs(delta), math.abs(drift))
         local a, relative, b, x, y = member:GetPoint(1)
         local points = member:GetNumPoints()
         if points ~= 1 or a ~= "TOP" or x ~= 0 then
@@ -60,7 +71,8 @@ local transition = [[
             diff = " base="..actual.."/"..(id == 1 and "party" or "m"..(id-1))
         end
         if b ~= edge then diff = diff.." edge="..tostring(b).."/"..edge end
-        if y ~= offset then
+        -- The native chain signature is separate from the plan's drift budget.
+        if not y or not (math.abs(y-offset) <= 0.01) then
             diff = diff.." y="..tostring(y).."/"..offset.." dy="..tostring(y and y-offset)
         end
         if diff ~= "" then
@@ -69,6 +81,7 @@ local transition = [[
         end
         bound = bound and relative == slot and b == "TOP" and y == 0
     end
+    self:SetAttribute("peakPx", peak)
     if bound then self:SetAttribute("outcome", "intact"); return end
     if not native then
         self:SetAttribute("mismatch", mismatch)
@@ -105,8 +118,14 @@ end
 local function Configure(plan, slots, originals)
     driver = driver or CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate");
     if not plan.party:IsProtected() then return "unprotected party" end
-    for i = 1, #plan.members do
+    local scale = plan.party:GetEffectiveScale();
+    if not scale or not (scale > 0) then return "invalid party scale" end
+    for i, member in ipairs(plan.members) do
         if not select(2, slots[i]:IsProtected()) then return "unprotected slot" end
+        if member.frame:GetEffectiveScale() ~= scale or slots[i]:GetEffectiveScale() ~= scale then
+            return "mixed scales at slot " .. i;
+        end
+        driver:SetAttribute("height" .. i, member.height);
     end
     driver:SetFrameRef("party", plan.party);
     local unused, extras = 0, 0;
@@ -177,6 +196,10 @@ function repair.Snapshot()
         states[i] = driver:GetAttribute("pet" .. i) .. "=" .. (driver:GetAttribute("state-pet" .. i) or "?");
     end
     local detail = driver:GetAttribute("mismatch");
+    local scale, peak = driver:GetAttribute("scale"), driver:GetAttribute("peakPx");
+    if scale then
+        detail = (detail and detail .. " " or "") .. "scale=" .. scale .. (peak and " peakPx=" .. peak or "");
+    end
     return ("%s #%d %s %s%s [%s]"):format(status, driver:GetAttribute("serial") or 0,
         driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-",
         detail and (" (" .. detail .. ")") or "", table.concat(states, ","));
