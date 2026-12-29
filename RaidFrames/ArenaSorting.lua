@@ -158,11 +158,10 @@ local function PrepareExtras(plan)
     return plan;
 end
 
-local function Bind(frame, points)
+local function Remember(frame, points)
     local saved = { points = Points(frame), targets = {}, bound = points };
     for _, point in ipairs(points) do saved.targets[point[2]] = true end
     originals[frame] = saved;
-    SetPoints(frame, points);
 end
 
 local function Inspect(plan)
@@ -236,8 +235,7 @@ local function Apply()
         return;
     end
     PrepareExtras(plan);
-    if AlreadyBound(plan) then
-        if repair then repair.Arm(active, slots, originals) end
+    if AlreadyBound(plan) and not (repair and not plan.hide and repair.NeedsPreparation()) then
         reason = active.label;
         if history then history.Sample("ready", active, slots) end
         return;
@@ -251,16 +249,33 @@ local function Apply()
         slot:ClearAllPoints();
         slot:SetPoint("TOP", plan.party, "TOP", 0, -offset);
         offset = offset + member.height;
-        Bind(member.frame, { { "TOP", slot, "TOP", 0, 0 } });
+        Remember(member.frame, { { "TOP", slot, "TOP", 0, 0 } });
     end
-    for frame, points in pairs(plan.extras) do Bind(frame, points) end
+    for frame, points in pairs(plan.extras) do Remember(frame, points) end
+    -- Capture originals before either writer runs. Only arm after ordinary
+    -- Lua has independently verified the actual relative frames.
+    local prepared = repair and repair.Prepare(plan, slots, originals);
+    if InCombatLockdown() then return end
+    if prepared then
+        for frame, saved in pairs(originals) do
+            if not SamePoints(frame, saved.bound) then
+                repair.Disarm("fallback: verification");
+                prepared = false;
+                break;
+            end
+        end
+    end
+    if not prepared then
+        for _, member in ipairs(plan.members) do SetPoints(member.frame, originals[member.frame].bound) end
+        for frame, points in pairs(plan.extras) do SetPoints(frame, points) end
+    end
     if plan.hide then
         hiddenPlayer = plan.members[#plan.members].frame;
         hiddenPlayer:Hide();
     end
     active = plan;
     if Sample("apply") ~= "ok" then Restore(); reason = "binding verification failed"; return end
-    if repair then repair.Arm(plan, slots, originals) end
+    if prepared then repair.Arm(plan) end
     stats.applied = stats.applied + 1;
     local labels = {};
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
