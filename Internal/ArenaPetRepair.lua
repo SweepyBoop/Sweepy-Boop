@@ -12,6 +12,7 @@ local transition = [[
     self:SetAttribute("serial", (self:GetAttribute("serial") or 0) + 1)
     self:SetAttribute("trigger", self:GetAttribute(stateid)..":"..newstate)
     self:SetAttribute("outcome", "checking")
+    self:SetAttribute("mismatch", nil)
     local party = self:GetFrameRef("party")
     local n = self:GetAttribute("count")
     if not party:IsVisible() then self:SetAttribute("outcome", "hidden"); return end
@@ -21,7 +22,7 @@ local transition = [[
     -- Accept only a complete native vertical chain or our own complete plan.
     -- Each member has exactly one TOP point. Replace it in place so a
     -- rejected SetPoint cannot leave a button with no anchor.
-    local native, bound = true, true
+    local native, bound, mismatch = true, true, ""
     for i = 1, n do
         local member = self:GetFrameRef("member"..i)
         local slot = self:GetFrameRef("slot"..i)
@@ -33,15 +34,37 @@ local transition = [[
             self:SetAttribute("outcome", "geometry"); return
         end
         local a, relative, b, x, y = member:GetPoint(1)
-        if member:GetNumPoints() ~= 1 or a ~= "TOP" or x ~= 0 then
+        local points = member:GetNumPoints()
+        local id = self:GetAttribute("id"..i)
+        if points ~= 1 or a ~= "TOP" or x ~= 0 then
+            self:SetAttribute("mismatch", "m"..id.." count="..tostring(points).." point="..tostring(a).." x="..tostring(x))
             self:SetAttribute("outcome", "points"); return
         end
-        native = native and relative == self:GetFrameRef("base"..i) and b == self:GetAttribute("edge"..i)
-            and y == self:GetAttribute("offset"..i)
+        local edge, offset = self:GetAttribute("edge"..i), self:GetAttribute("offset"..i)
+        local diff = ""
+        if relative ~= self:GetFrameRef("base"..i) then
+            local actual = relative == party and "party" or (relative and "other" or "nil")
+            for j = 1, n do
+                if relative == self:GetFrameRef("member"..j) then actual = "m"..self:GetAttribute("id"..j) end
+                if relative == self:GetFrameRef("slot"..j) then actual = "s"..j end
+            end
+            diff = " base="..actual.."/"..(id == 1 and "party" or "m"..(id-1))
+        end
+        if b ~= edge then diff = diff.." edge="..tostring(b).."/"..edge end
+        if y ~= offset then
+            diff = diff.." y="..tostring(y).."/"..offset.." dy="..tostring(y and y-offset)
+        end
+        if diff ~= "" then
+            native = false
+            mismatch = mismatch..(mismatch == "" and "" or "; ").."m"..id.."->s"..i..diff
+        end
         bound = bound and relative == slot and b == "TOP" and y == 0
     end
     if bound then self:SetAttribute("outcome", "intact"); return end
-    if not native then self:SetAttribute("outcome", "foreign"); return end
+    if not native then
+        self:SetAttribute("mismatch", mismatch)
+        self:SetAttribute("outcome", "foreign"); return
+    end
     self:SetAttribute("outcome", "writing")
     for i = 1, n do
         local member = self:GetFrameRef("member"..i)
@@ -89,6 +112,7 @@ local function Configure(plan, slots, originals)
         local id = member.id;
         local pet = member.unit == "player" and "pet" or member.unit:gsub("(%d+)$", "pet%1");
         if not (pet == "pet" or pet:match("^raidpet%d+$") or pet:match("^partypet%d+$")) then return "token" end
+        driver:SetAttribute("id" .. i, id);
         driver:SetFrameRef("member" .. i, member.frame);
         driver:SetFrameRef("slot" .. i, slots[i]);
         driver:SetFrameRef("base" .. i, id == 1 and plan.party or plan.party.memberUnitFrames[id - 1]);
@@ -143,6 +167,8 @@ function repair.Snapshot()
     for i = 1, count do
         states[i] = driver:GetAttribute("pet" .. i) .. "=" .. (driver:GetAttribute("state-pet" .. i) or "?");
     end
-    return ("%s #%d %s %s [%s]"):format(status, driver:GetAttribute("serial") or 0,
-        driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-", table.concat(states, ","));
+    local detail = driver:GetAttribute("mismatch");
+    return ("%s #%d %s %s%s [%s]"):format(status, driver:GetAttribute("serial") or 0,
+        driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-",
+        detail and (" (" .. detail .. ")") or "", table.concat(states, ","));
 end

@@ -2,7 +2,7 @@
 
 ## Start here on a new device
 
-**2026-12-28 · Retail · schema 5 secure repair triggered once, no confirmed rebind.** Nokhudon had no `Engaged` resets. The `PostRound` trigger returned `foreign` despite a native-looking anchor chain. Next: distinguish base, edge and offset mismatches in the guard and capture an `Engaged` reset. Compare the repair serial, bindings and order across `immediate`, `followup` and `later` when available. An unchanged serial repeats the previous outcome, not a new attempt.
+**2026-12-28 · Retail · schema 5 secure repair triggered once, no confirmed rebind.** Nokhudon had no `Engaged` resets. The `PostRound` trigger returned `foreign` despite a native-looking anchor chain. Next: capture a **schema 6** rejection or verified rebind, preferably during `Engaged`. `foreign` now lists each mismatched native member and planned slot (`m1->s2`), with `base`, `edge` and `y` shown as actual/expected only when different. `dy` is actual minus expected; `points` reports count, point and x. The guard still requires exact equality. Compare the repair serial, bindings and order across `immediate`, `followup` and `later` when available. An unchanged serial repeats the previous outcome, not a new attempt.
 
 **Last checked — Mac · Default · 2026-12-28 17:57 PST (UTC−08:00).** SavedVariables modified 17:56:19 PST. Reviewed through Nokhudon Proving Grounds, started 17:25:02 (`started = 1798507502`), left **17:44:33 PST** (`left = 1798508673`), 6 rounds / 12 passes. Windows: no checkpoint yet.
 
