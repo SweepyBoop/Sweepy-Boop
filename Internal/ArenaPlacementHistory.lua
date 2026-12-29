@@ -69,7 +69,7 @@ local function StartRun()
     local arena, _, _, _, _, _, _, instanceID = GetInstanceInfo();
     rounds, serial, inside = {}, 0, true;
     run = {
-        schema = 4, started = started, startedLocal = Timestamp(started), passes = {},
+        schema = 5, started = started, startedLocal = Timestamp(started), passes = {},
         arena = arena, instanceID = instanceID, mode = "Arena",
         version = version, build = build, rounds = rounds,
         stats = { applied = 0, layouts = 0, lost = 0, checked = 0, persisted = 0 },
@@ -213,8 +213,9 @@ local function Observe(phase, plan, slots, result, detail, pass)
     local ok, row, order = pcall(VisibleOrder, plan);
     if not ok or not row then row, order = "?", nil end
     -- Preserve every locked pass, even between rounds or in a same-frame burst.
-    if inside and (phase == "layout" or phase == "next") then
+    if inside and (phase == "layout" or phase == "next" or phase == "later") then
         local sample = {
+            repair = addon.ArenaPetRepair and addon.ArenaPetRepair.Snapshot() or "unavailable",
             at = Timestamp(), tick = GetTime(), state = MatchPhase(), locked = not not InCombatLockdown(),
             round = r and r.id, row = row, order = order, binding = result, anchors = detail,
             expected = r and r.goal, plan = plan and ExpectedOrder(plan),
@@ -224,6 +225,9 @@ local function Observe(phase, plan, slots, result, detail, pass)
             pass = { immediate = sample, caller = readable and caller or "unknown" };
             run.passes[#run.passes + 1] = pass;
             pending = pass;
+        elseif phase == "later" then
+            if pass then pass.later = sample end
+            return;
         elseif pass then
             if pending == pass then pending = nil end
             pass.followup = sample;
@@ -243,6 +247,7 @@ local function Observe(phase, plan, slots, result, detail, pass)
         r.goal = goal;
         local ok, flags = pcall(Protection, slots, #plan.members);
         r.slots = ok and flags or "?";
+        r.repair = addon.ArenaPetRepair and addon.ArenaPetRepair.Snapshot() or "unavailable";
         result = "ok";
         if phase == "apply" then phase = r.enter and "reapply" or "prep" end
     end

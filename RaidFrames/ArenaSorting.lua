@@ -6,6 +6,7 @@ local slots, originals = {}, {};
 local enabled, hooked, queued, active, applying, hiddenPlayer;
 local stats, reason = {}, "off";
 local history = addon.internal and addon.ArenaPlacementHistory;
+local repair = addon.internal and addon.ArenaPetRepair;
 local watched = {};
 
 local function Print(text)
@@ -37,6 +38,7 @@ end
 
 local function Restore()
     if InCombatLockdown() then return end
+    if repair then repair.Disarm() end
     for frame, saved in pairs(originals) do
         -- Do not overwrite a newer native layout.
         for _, point in ipairs(Points(frame)) do
@@ -148,7 +150,9 @@ local function PrepareExtras(plan)
         end
         if changed then plan.extras[frame] = points end
     end
-    for i = 1, n do slots[i] = slots[i] or CreateFrame("Frame", nil, party) end
+    for i = 1, n do
+        slots[i] = slots[i] or CreateFrame("Frame", nil, party, repair and "SecureFrameTemplate" or nil);
+    end
     if party.borderFrame and Read(party.borderFrame:IsShown()) then PreserveRow(party.borderFrame) end
     for _, pet in ipairs(party.petUnitFrames or {}) do PreserveRow(pet) end
     return plan;
@@ -223,6 +227,7 @@ local function Apply()
     local plan, why, transient = Plan();
     if not plan then
         reason = why;
+        if repair then repair.Disarm() end
         if transient and active and active.party == CompactPartyFrame and Read(active.party:IsVisible())
             and SweepyBoop.db.profile.raidFrames[active.prefix .. "Enabled"] and not hiddenPlayer then
             return;
@@ -232,6 +237,7 @@ local function Apply()
     end
     PrepareExtras(plan);
     if AlreadyBound(plan) then
+        if repair then repair.Arm(active, slots, originals) end
         reason = active.label;
         if history then history.Sample("ready", active, slots) end
         return;
@@ -254,6 +260,7 @@ local function Apply()
     end
     active = plan;
     if Sample("apply") ~= "ok" then Restore(); reason = "binding verification failed"; return end
+    if repair then repair.Arm(plan, slots, originals) end
     stats.applied = stats.applied + 1;
     local labels = {};
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
@@ -330,6 +337,12 @@ local function OnLayout(frame)
             return;
         end
         local result = Sample("next", pass);
+        -- The state driver and RunNextFrame can run in either order.
+        if repair and pass and lost and result ~= "ok" then
+            RunNextFrame(function()
+                if enabled and active == plan and stats == run and Arena() then Sample("later", pass) end
+            end);
+        end
         if lost then
             run.checked = run.checked + 1;
             if result == "lost" then run.persisted = run.persisted + 1 end
@@ -411,5 +424,6 @@ SlashCmdList.SBPLAYERLAST = function()
         Print(("A%d L%d/%d N%d/%d ?%d"):format(stats.applied, stats.lost, stats.layouts,
             stats.persisted, stats.checked, stats.unreadable or 0));
     end
+    if repair then Print("Pet repair: " .. repair.Snapshot()) end
     if history then history.Report() end
 end;
