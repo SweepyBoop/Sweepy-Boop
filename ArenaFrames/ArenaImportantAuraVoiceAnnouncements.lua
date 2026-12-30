@@ -38,6 +38,30 @@ local function IsCalloutEnabled(config, calloutID)
     return callouts[calloutID] ~= false;
 end
 
+local function GetVoiceRoot(config)
+    local voicePack = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS[config.arenaImportantAuraVoicePack]
+        or addon.ARENA_IMPORTANT_AURA_VOICE_PACKS.alliance;
+    return soundRoot .. voicePack.directory .. "\\";
+end
+
+local previewHandle;
+local function PlayPreview(path)
+    if previewHandle then
+        StopSound(previewHandle);
+    end
+    local played, handle = PlaySoundFile(path, "Master");
+    previewHandle = played and handle or nil;
+end
+
+function SweepyBoop:PreviewArenaImportantAuraVoicePack(voicePackID)
+    local pack = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS[voicePackID];
+    PlayPreview("Interface\\AddOns\\SweepyBoop\\Sounds\\ArenaVoicePreviews\\enUS\\" .. pack.directory .. ".ogg");
+end
+
+function SweepyBoop:PreviewArenaImportantAuraVoiceCallout(callout)
+    PlayPreview(GetVoiceRoot(GetConfig()) .. callout.soundFileName);
+end
+
 local function RegisterAuraSounds()
     local config = GetConfig();
     if ( not config.arenaImportantAuraVoiceEnabled )
@@ -48,10 +72,7 @@ local function RegisterAuraSounds()
         return;
     end
 
-    local voicePackID = config.arenaImportantAuraVoicePack or "alliance";
-    local voicePack = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS[voicePackID]
-        or addon.ARENA_IMPORTANT_AURA_VOICE_PACKS.alliance;
-    local voiceRoot = soundRoot .. voicePack.directory .. "\\";
+    local voiceRoot = GetVoiceRoot(config);
 
     for _, callout in ipairs(addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUTS) do
         if IsCalloutEnabled(config, callout.id) then

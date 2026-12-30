@@ -14,6 +14,23 @@ local function SetArenaFrameOptionAndRefreshOffensiveIconPreview(info, val)
     end
 end
 
+local voiceItemType = "ArenaVoiceItem-SweepyBoop";
+if addon.PROJECT_MAINLINE then
+    local AceGUI = LibStub("AceGUI-3.0");
+    AceGUI:RegisterWidgetType(voiceItemType, function()
+        -- AceGUI skips the select setter when the checked item is clicked again.
+        local item = AceGUI:Create("Dropdown-Item-Toggle");
+        item.type = voiceItemType; -- Keep these items in their own widget pool.
+        local onClick = item.frame:GetScript("OnClick");
+        item.frame:SetScript("OnClick", function(frame, button)
+            if item.disabled then return end
+            SweepyBoop:PreviewArenaImportantAuraVoicePack(item.userdata.value);
+            onClick(frame, button);
+        end);
+        return item;
+    end, 1);
+end
+
 local function GetArenaImportantAuraVoiceOption(info)
     local config = SweepyBoop.db.profile.arenaFrames;
     local key = info[#info];
@@ -27,8 +44,12 @@ end
 local function SetArenaImportantAuraVoiceOption(info, val)
     local config = SweepyBoop.db.profile.arenaFrames;
     local key = info[#info];
-    if addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUT_BY_ID[key] then
+    local callout = addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUT_BY_ID[key];
+    if callout then
         config.arenaImportantAuraVoiceCallouts[key] = val;
+        if val then
+            SweepyBoop:PreviewArenaImportantAuraVoiceCallout(callout);
+        end
     else
         config[key] = val;
     end
@@ -450,6 +471,7 @@ addon.GetMainlineArenaFrameOptions = function(order)
                         type = "select",
                         width = 1.1,
                         name = "Voice",
+                        itemControl = voiceItemType,
                         values = {
                             alliance = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS.alliance.displayName,
                             horde = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS.horde.displayName,
