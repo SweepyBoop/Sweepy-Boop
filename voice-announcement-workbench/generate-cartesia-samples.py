@@ -576,6 +576,8 @@ def main() -> int:
     samples: list[dict[str, Any]] = []
     for voice in selected:
         for phrase in phrases:
+            if "{voiceName}" in phrase["spokenText"]:
+                phrase = {**phrase, "spokenText": phrase["spokenText"].replace("{voiceName}", voice.name)}
             output_key = f"{voice.blind_id}-{phrase['id']}-take-1"
             provider_path = provider_dir / f"{output_key}.wav"
             transcript = str(phrase["spokenText"])

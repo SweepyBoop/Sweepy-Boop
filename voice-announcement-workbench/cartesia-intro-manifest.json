@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "scope": "full",
+  "api": {
+    "baseUrl": "https://api.cartesia.ai",
+    "voicesPath": "/voices",
+    "ttsPath": "/tts/bytes",
+    "version": "2026-08-14",
+    "authenticationOrder": [
+      "bearer"
+    ]
+  },
+  "model": {
+    "id": "sonic-3.6",
+    "provider": "Cartesia"
+  },
+  "language": "en",
+  "locale": "en-US",
+  "takesPerVoice": 1,
+  "generationConfig": {
+    "speed": 1.0,
+    "volume": 1.0
+  },
+  "outputFormat": {
+    "container": "wav",
+    "encoding": "pcm_s16le",
+    "sample_rate": 44100
+  },
+  "selection": {
+    "requiredGenders": [
+      "masculine",
+      "feminine"
+    ],
+    "preferredTerms": [
+      "neutral",
+      "clear",
+      "professional",
+      "narration",
+      "narrator",
+      "conversational",
+      "calm"
+    ],
+    "blockedTerms": [
+      "child",
+      "kid",
+      "celebrity",
+      "character",
+      "cartoon",
+      "pirate",
+      "whisper",
+      "breathy",
+      "seductive",
+      "shouting",
+      "screaming",
+      "news",
+      "anchor",
+      "clone",
+      "cloned",
+      "custom"
+    ]
+  },
+  "mastering": {
+    "integratedLufs": -16.0,
+    "loudnessRange": 7.0,
+    "truePeakDb": -1.5,
+    "vorbisQuality": 5,
+    "tempo": 1.0,
+    "maximumDurationSeconds": 10,
+    "silenceThresholdDb": -50.0,
+    "leadingSilenceSeconds": 0.02,
+    "trailingSilenceSeconds": 0.08
+  },
+  "phrases": [
+    {
+      "id": "intro",
+      "displayText": "Voice preview",
+      "spokenText": "I'm {voiceName}. I'll help you stay ahead by calling out key enemy abilities."
+    }
+  ],
+  "enforceMaximumDuration": false,
+  "voices": [
+    {
+      "id": "alliance-commander",
+      "displayName": "Alliance Commander (Gemma)",
+      "voiceId": "62ae83ad-4f6a-430b-af41-a9bede9286ca",
+      "providerName": "Gemma",
+      "gender": "feminine",
+      "stockVoice": true,
+      "catalogMetadata": {
+        "id": "62ae83ad-4f6a-430b-af41-a9bede9286ca",
+        "name": "Gemma",
+        "description": "Confident, emotive British female for professional assistance",
+        "gender": "feminine",
+        "language": "en",
+        "is_owner": false,
+        "created_at": "2026-02-13T20:16:28.980Z"
+      }
+    },
+    {
+      "id": "horde-commander",
+      "displayName": "Horde Commander (Archie)",
+      "voiceId": "ef191366-f52f-447a-a398-ed8c0f2943a1",
+      "providerName": "Archie",
+      "gender": "masculine",
+      "stockVoice": true,
+      "catalogMetadata": {
+        "id": "ef191366-f52f-447a-a398-ed8c0f2943a1",
+        "name": "Archie",
+        "description": "Warm, conversational British male for casual and engaging dialogue.",
+        "gender": "masculine",
+        "language": "en",
+        "is_owner": false,
+        "created_at": "2026-05-11T10:17:04.846Z"
+      }
+    }
+  ],
+  "pack": {
+    "id": "voice-intros",
+    "description": "Voice selector previews"
+  }
+}

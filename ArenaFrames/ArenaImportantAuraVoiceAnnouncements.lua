@@ -44,8 +44,22 @@ local function GetVoiceRoot(config)
     return soundRoot .. voicePack.directory .. "\\";
 end
 
+local previewHandle;
+local function PlayPreview(path)
+    if previewHandle then
+        StopSound(previewHandle);
+    end
+    local played, handle = PlaySoundFile(path, "Master");
+    previewHandle = played and handle or nil;
+end
+
+function SweepyBoop:PreviewArenaImportantAuraVoicePack(voicePackID)
+    local pack = addon.ARENA_IMPORTANT_AURA_VOICE_PACKS[voicePackID];
+    PlayPreview("Interface\\AddOns\\SweepyBoop\\Sounds\\ArenaVoicePreviews\\enUS\\" .. pack.directory .. ".ogg");
+end
+
 function SweepyBoop:PreviewArenaImportantAuraVoiceCallout(callout)
-    PlaySoundFile(GetVoiceRoot(GetConfig()) .. callout.soundFileName, "Master");
+    PlayPreview(GetVoiceRoot(GetConfig()) .. callout.soundFileName);
 end
 
 local function RegisterAuraSounds()
