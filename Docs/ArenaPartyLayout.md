@@ -16,9 +16,17 @@ Keep a separate checkpoint per device and profile. On each review, inspect new r
 4. **Analyze before changing code.** Select by `mode`, `started` and arena; local clocks can differ across devices. In `passes`, group calls with the same `immediate.tick` as a burst. Compare phase, lockdown, goal, visible order and anchor state on both samples. Keep distinct the first wrong placement and later calls that merely leave it wrong. Cross-check caller locations and handler markers against the matching client build. If no qualifying failure exists, report that rather than guessing a trigger.
 5. **Hand back a finding.** Record build/revision, arena and local time, observed round, expected → actual order, burst count, first mismatch, last observed wrong sample, recovery if seen, and trigger evidence/confidence. Append to the [test log](#test-log). Keep diagnostics internal and event-driven. No automatic retries, persistent timers, proxy rosters or protected writes from ordinary Lua during lockdown. Do not push or merge unless explicitly requested.
 
-## Current evidence
+## Monitoring workflow
 
-In **Mugambala, observed round 3**, at 10:48:57 and 10:49:02 local, two separate bursts of native layout calls moved the player from the configured middle row to the top or left them there. Immediate and deferred samples were `Engaged` and locked. This meets the investigation threshold below. Next: identify the native caller/event and determine whether a supported secure trigger occurs after the last member anchor write. Do not assume a pet or death triggered these passes; schema 3 does not capture the caller.
+When asked to “check latest,” review the new or extended runs since the checkpoint, not just the newest match. Record findings and advance the checkpoint here. If none are new, say so. The developer handles deployment; see [AGENTS.md](../AGENTS.md). Routine log review does not require Lua changes. Add diagnostics only to answer a specific unresolved question.
+
+- Count combat entries from `rounds[].trace` (`enter`), not one per round. Compare the full order with the current goal and report `ok` bindings separately. Preparation without an entry is not a combat test.
+- Count one burst per `immediate.tick` within a run. Check `immediate`, `followup` and `later` if present. A new `rebound` followed by correct order and `binding = ok` while still locked and `Engaged` confirms a mid-combat repair. A serial jump can hide intermediate outcomes. `positioned` means no write was needed at that check. An `exit free` followed by `reapply` is ordinary recovery, not a secure repair.
+- Flag wrong orders without a new attempt, rejected or slow repairs, repeat overwrites, preparation fallback, and new caller paths. Separate round-boundary cases from sustained gameplay failures. Update cumulative totals only for comparable schema 9 Shuffles; report other brackets separately.
+
+## Historical baseline (before secure repair)
+
+The original **schema 3 Mugambala R3** failure at 10:48:57 and 10:49:02 is distinct from the successful schema 9 R2/R5 test above. Two native layout bursts showed the player at the top instead of the middle on immediate and deferred locked `Engaged` samples. Schema 3 did not capture the caller; neither a pet event nor a death was established.
 
 SweepyBoop positions Blizzard's existing vertical raid-style friendly party frames outside combat. The goal is correct order when players can act. A temporary swap in `PostRound` or `Complete` needs no fix, even if lockdown persists. Let the existing event-driven layout restore the configured order before the next round. Do not add in-combat repair solely to preserve anchors between rounds.
 
@@ -166,7 +174,7 @@ The former `/sblayout` probe is no longer loaded. This key explains the historic
 - [ ] Verify a preparation reload and a full Shuffle rotation with changing teammates, no stale assignments and the configured player row. Confirm a reload that starts locked defers placement until combat ends.
 - [ ] Check every visible click target, Hidden and its restoration, role/name ordering, pet and border settings on/off, profile changes, disable/re-enable, arena exit and horizontal no-op. Verify normal party geometry returns without a reload.
 - [ ] Check Lua errors and blocked actions. If needed, note prior values, use `/console scriptErrors 1` and `/console taintLog 1`, reload, reproduce, inspect `Logs/taint.log` and restore prior settings. If the display breaks, disable sorting and reload outside combat. Keep diagnostics out of public gameplay.
-- [ ] **Only if persistent visible displacement during active gameplay is demonstrated:** validate a genuine secure trigger after the final native write and verify restricted anchor eligibility. Configure any handler, references and complete assignment outside combat; restrict its job to rebinding known members, not computing policy. Compare the same failing case before and after. Without a reliable trigger, document the preparation/post-combat limitation rather than claiming continuous enforcement.
+- [x] Validate the secure pet-transition trigger and protected slot writes for observed schema 9 cases. This does not guarantee coverage of resets without a pet-existence change.
 
 ## Test log
 
