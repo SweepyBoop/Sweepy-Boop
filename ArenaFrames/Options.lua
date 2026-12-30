@@ -27,8 +27,12 @@ end
 local function SetArenaImportantAuraVoiceOption(info, val)
     local config = SweepyBoop.db.profile.arenaFrames;
     local key = info[#info];
-    if addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUT_BY_ID[key] then
+    local callout = addon.ARENA_IMPORTANT_AURA_VOICE_CALLOUT_BY_ID[key];
+    if callout then
         config.arenaImportantAuraVoiceCallouts[key] = val;
+        if val then
+            SweepyBoop:PreviewArenaImportantAuraVoiceCallout(callout);
+        end
     else
         config[key] = val;
     end

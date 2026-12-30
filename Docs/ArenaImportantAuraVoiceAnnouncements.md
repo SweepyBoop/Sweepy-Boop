@@ -297,7 +297,7 @@ Defaults:
 - All curated important callouts enabled after the category switch is enabled.
 - No automatic announcement of spells absent from the static generated registry.
 
-Options previews should call `PlaySoundFile` directly. They should not create temporary aura-sound registrations.
+Enabling an individual ability plays its clip in the selected voice via `PlaySoundFile` on the Master channel, even outside arenas. Disabling an ability, bulk changes, and resetting defaults are silent. Previews do not create temporary aura-sound registrations.
 
 ## Spell Catalog Policy
 
