@@ -7,17 +7,78 @@ local repair = {};
 addon.ArenaPetRepair = repair;
 local driver, count, armed, prepared, status = nil, 0, nil, nil, "off";
 
-local transition = [[
+local refreshHeader, refreshStatus = nil, "untested";
+
+-- Both secure sources enter the same authorization and writer. The header
+-- cannot tell us which event it received; the layout history supplies that.
+local attempt = [[
     if not self:GetAttribute("armed") or SecureCmdOptionParse("[combat] yes; no") ~= "yes" then return end
+    local source = ...
     local trace = self:GetAttribute("trace")
     if trace then
         self:SetAttribute("serial", (self:GetAttribute("serial") or 0) + 1)
-        self:SetAttribute("trigger", self:GetAttribute(stateid)..":"..newstate)
+        self:SetAttribute("trigger", source)
+        if source == "refresh" then
+            self:SetAttribute("refreshCount", (self:GetAttribute("refreshCount") or 0) + 1)
+        end
         self:SetAttribute("outcome", "checking")
     end
     local result = self:RunAttribute("applyLayout", false)
-    if trace then self:SetAttribute("outcome", result or "no result") end
+    if trace then
+        self:SetAttribute("outcome", result or "no result")
+        -- A second callback may report positioned before the deferred sample.
+        if result and strsub(result, 1, 7) == "rebound" then
+            self:SetAttribute("lastWrite", self:GetAttribute("serial")..":"..source)
+        end
+    end
 ]];
+
+local transition = [[
+    if not self:GetAttribute("armed") then return end
+    self:RunAttribute("attempt", self:GetAttribute(stateid)..":"..newstate)
+]];
+
+-- SecureGroupHeaders.lua: configureChildren clears its one unused child on
+-- every refresh, including UNIT_PET with unchanged existence. No show flags:
+-- no roster is built, no unit is assigned and no button is created. Probe
+-- nil-to-nil delivery once out of combat; never manufacture a unit change.
+local onClear = [[
+    if name ~= "unit" or value ~= nil then return end
+    local manager = self:GetFrameRef("manager")
+    if manager:GetAttribute("probing") then
+        manager:SetAttribute("observed", true)
+    else
+        manager:RunAttribute("attempt", "refresh")
+    end
+]];
+
+local function SetupRefresh()
+    refreshHeader = CreateFrame("Frame", nil, UIParent, "SecureGroupPetHeaderTemplate");
+    refreshHeader:UnregisterEvent("UNIT_NAME_UPDATE");
+    refreshHeader:SetAttribute("templateType", "Frame");
+    refreshHeader:SetAttribute("template", "SecureHandlerAttributeTemplate");
+    refreshHeader:SetPoint("TOPLEFT", UIParent, "TOPLEFT");
+    refreshHeader:Show();
+    refreshHeader:Hide();
+    local child = refreshHeader:GetAttribute("child1");
+    if not child or child:IsShown() or child:GetAttribute("unit") then return "unexpected-child" end
+    child:SetFrameRef("manager", driver);
+    child:SetAttribute("_onattributechanged", onClear);
+    driver:SetAttribute("probing", true);
+    refreshHeader:Show();
+    return driver:GetAttribute("observed") and "ready" or "no-clear";
+end
+
+local function EnableRefresh()
+    if refreshStatus == "untested" then
+        local ok, result = pcall(SetupRefresh);
+        driver:SetAttribute("probing", nil);
+        refreshStatus = ok and result or "setup-error";
+        if refreshStatus ~= "ready" and refreshHeader then refreshHeader:Hide() end
+    elseif refreshStatus == "ready" then
+        refreshHeader:Show();
+    end
+end
 
 -- Restricted closures scrub arguments and results. Pass a reference key,
 -- resolve the handle here, and return only primitive numbers.
@@ -139,7 +200,12 @@ local applyLayout = [[
             matched = matched + 1
         end
     end
-    if not fresh and lead and (matched ~= 1 or lead:GetNumPoints() ~= 1) then return "dependency:lead" end
+    if not fresh and lead then
+        local points = lead:GetNumPoints()
+        if matched ~= 1 or points ~= 1 then
+            return "dependency:lead matched="..matched.." points="..tostring(points)
+        end
+    end
     if not fresh and self:GetAttribute("trace") then self:SetAttribute("outcome", "writing") end
     for i = 1, n do
         local member = self:GetFrameRef("member"..i)
@@ -166,6 +232,7 @@ function repair.Disarm(reason)
     armed, prepared, status = nil, nil, reason or "off";
     if not driver then return end
     driver:SetAttribute("armed", nil);
+    if refreshHeader and refreshHeader:IsShown() then refreshHeader:Hide() end
     for i = 1, count do UnregisterStateDriver(driver, "pet" .. i) end
     count = 0;
 end
@@ -174,6 +241,7 @@ local function Configure(plan, slots, originals)
     if not driver then
         driver = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate");
         driver:SetAttribute("trace", not not addon.internal);
+        driver:SetAttribute("attempt", attempt);
         driver:SetAttribute("bounds", bounds);
         driver:SetAttribute("applyLayout", applyLayout);
     end
@@ -266,6 +334,7 @@ end
 
 function repair.Arm(plan)
     if InCombatLockdown() or armed == plan or prepared ~= plan then return end
+    EnableRefresh(); -- Show while disarmed: setup must never attempt a repair.
     driver:SetAttribute("armed", true);
     armed, status = plan, "armed";
 end
@@ -278,6 +347,7 @@ function repair.Snapshot()
     for i = 1, count do
         states[i] = driver:GetAttribute("pet" .. i) .. "=" .. (driver:GetAttribute("state-pet" .. i) or "?");
     end
-    return ("%s #%d %s %s [%s]"):format(status, driver:GetAttribute("serial") or 0,
-        driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-", table.concat(states, ","));
+    return ("%s #%d %s %s [%s] refresh=%s hits=%d lastWrite=%s"):format(status, driver:GetAttribute("serial") or 0,
+        driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-", table.concat(states, ","),
+        refreshStatus, driver:GetAttribute("refreshCount") or 0, driver:GetAttribute("lastWrite") or "-");
 end
