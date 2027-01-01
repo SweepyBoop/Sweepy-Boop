@@ -475,7 +475,7 @@ local function BuildBuffBarOptions()
             elseif kind == "toggle" then
                 width = width + 24 + 6; -- AceGUI checkbox and label gap
             else
-                width = math.max(106, width + 42);
+                width = width + 19 + 2 + 5; -- AceGUI color swatch, label gap, trailing space
             end
             option.width = width / 170; -- AceConfigDialog width units
         end

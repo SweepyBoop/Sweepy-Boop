@@ -21,7 +21,7 @@ for _, category in ipairs(addon.RaidBuffCategories) do
     table.sort(ids, function(a, b) return (priority[a] or a) < (priority[b] or b); end);
     spells[category.key] = ids;
 end
-local height = 156;
+local height = 112;
 
 local function CreateBar(sample)
     local root = CreateFrame("Frame", nil, sample);
@@ -98,8 +98,7 @@ local function Constructor()
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
     label:SetPoint("TOPLEFT", 0, -4);
     local canvas = CreateFrame("Frame", nil, frame);
-    canvas:SetPoint("TOPLEFT", 0, -18);
-    canvas:SetPoint("BOTTOMRIGHT", 0, 0);
+    canvas:SetAllPoints(frame);
     canvas:SetClipsChildren(true);
     local sample = CreateFrame("Frame", nil, canvas);
     sample:SetPoint("CENTER", canvas, "CENTER");
