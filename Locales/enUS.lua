@@ -357,6 +357,7 @@ L["Top row: Echo, Dream Breath."] = "Top row: Echo, Dream Breath.";
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Row 2, least-to-most important: Reversion, Lifebind, Time Dilation.";
 L["Big Buffs"] = "Big Buffs";
 L["Border Colors (All Bars)"] = "Border Colors (All Bars)";
+L["External"] = "External";
 L["External Defensive"] = "External Defensive";
 L["Offensive"] = "Offensive";
 L["Bar 1"] = "Bar 1";

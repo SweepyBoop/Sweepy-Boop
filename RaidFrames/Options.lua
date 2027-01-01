@@ -318,6 +318,100 @@ local function RefreshBuffBars()
     if addon.RefreshRaidBuffPreviews then addon.RefreshRaidBuffPreviews(); end
 end
 
+local buffSpellControl = "RaidBuffSpellCheckBox-SweepyBoop";
+local AceGUI = LibStub("AceGUI-3.0");
+
+-- AceConfig's tooltipHyperlink shows the native tooltip but can't append the aura ID.
+-- SetCustomData runs after AceConfig wires its callbacks, including the usual OnLeave.
+local function SetBuffSpellData(self, ids)
+    self:SetCallback("OnEnter", function(widget)
+        local tooltip = LibStub("AceConfigDialog-3.0").tooltip;
+        tooltip:SetOwner(widget.frame, "ANCHOR_TOPRIGHT");
+        tooltip:SetSpellByID(ids[1]);
+        tooltip:AddLine(" ");
+        if #ids > 1 then
+            tooltip:AddLine(string.format(addon.L["Aura spell IDs: %s"], table.concat(ids, ", ")), 1, 1, 0);
+        else
+            tooltip:AddLine("|cFFFFFF00" .. addon.L["Spell ID"] .. "|r " .. ids[1], 1, 1, 1);
+        end
+        tooltip:Show();
+    end);
+end
+
+AceGUI:RegisterWidgetType(buffSpellControl, function()
+    local widget = AceGUI:Create("CheckBox");
+    widget.type = buffSpellControl;
+    widget.SetCustomData = SetBuffSpellData;
+    return widget;
+end, 1);
+
+local function BuildBuffSpellOptions()
+    local icons = {
+        External = addon.FORMAT_ATLAS("roleicon-tiny-healer", 16),
+        Defensive = addon.FORMAT_ATLAS("roleicon-tiny-tank", 16),
+        Offensive = addon.FORMAT_ATLAS("roleicon-tiny-dps", 16),
+        Others = addon.FORMAT_TEXTURE("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", 16),
+    };
+    local legend = {};
+    for i, category in ipairs(addon.RaidBuffCategories) do
+        legend[i] = icons[category.key] .. " " .. addon.LocalizeText(category.name);
+    end
+    local bar = 1;
+    local args = {
+        legend = {
+            order = 0, type = "description", width = "full", fontSize = "medium",
+            name = table.concat(legend, "    "),
+        },
+        bar = {
+            order = 0.5, type = "select", style = "radio", name = "Big Buffs",
+            values = CopyTable(addon.RAID_BUFF_BAR_NAMES),
+            get = function() return bar; end,
+            set = function(_, value) bar = value; end,
+        },
+        GENERAL = {
+            order = 1, type = "group", inline = true, name = "General", args = {},
+        },
+    };
+    for index, classID in ipairs(addon.CLASSORDER) do
+        local class = C_CreatureInfo.GetClassInfo(classID);
+        if class then
+            args[class.classFile] = {
+                order = index + 1, type = "group", inline = true, name = class.className,
+                icon = addon.ICON_ID_CLASSES, iconCoords = CLASS_ICON_TCOORDS[class.classFile],
+                args = {},
+            };
+        end
+    end
+
+    for index, category in ipairs(addon.RaidBuffCategories) do
+        local function Setting()
+            return "buffBar" .. bar .. category.key .. "Excluded";
+        end
+        for id, ids in pairs(category.effects) do
+            local group = args[category.classes[id]];
+            if group then
+                local name = C_Spell.GetSpellName(id) or "?";
+                group.args[tostring(id)] = {
+                    order = index, type = "toggle", width = 1.65,
+                    name = SpellIcon(id) .. " " .. name .. " " .. icons[category.key],
+                    dialogControl = buffSpellControl, arg = ids,
+                    get = function()
+                        return addon.IsRaidBuffEffectEnabled(ids, SweepyBoop.db.profile.raidFrames[Setting()]);
+                    end,
+                    set = function(_, enabled)
+                        -- Replace the set so existing containers detect only the changed group.
+                        local key = Setting();
+                        local excluded = CopyTable(SweepyBoop.db.profile.raidFrames[key] or {});
+                        for _, auraID in ipairs(ids) do excluded[auraID] = not enabled or nil; end
+                        SetRaidFrameOptionAndRefresh({ key }, next(excluded) and excluded or nil, RefreshBuffBars);
+                    end,
+                };
+            end
+        end
+    end
+    return args;
+end
+
 local function BuildBuffBarOptions()
     local args = {
         preview = {
@@ -355,9 +449,10 @@ local function BuildBuffBarOptions()
         };
         for index, category in ipairs(addon.RaidBuffCategories) do
             args[prefix .. category.key] = {
-                order = order + 1 + index, type = "toggle", name = category.name,
+                order = order + 1 + index, type = "toggle",
+                name = category.key == "External" and "External" or category.name,
                 disabled = Disabled,
-                desc = descriptions[category.key],
+                desc = category.key == "External" and category.name or descriptions[category.key],
             };
         end
         local function RowBreak(position)
@@ -424,7 +519,7 @@ local function BuildBuffBarOptions()
             elseif kind == "toggle" then
                 width = width + 24 + 6; -- AceGUI checkbox and label gap
             else
-                width = math.max(106, width + 42);
+                width = width + 19 + 2 + 5; -- AceGUI color swatch, label gap, trailing space
             end
             option.width = width / 170; -- AceConfigDialog width units
         end
@@ -832,8 +927,18 @@ addon.GetRaidFrameOptions = function(order)
                 order = 1.5,
                 type = "group",
                 name = "Big Buffs",
-                set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
-                args = BuildBuffBarOptions(),
+                childGroups = "tab",
+                args = {
+                    general = {
+                        order = 1, type = "group", name = "General",
+                        set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
+                        args = BuildBuffBarOptions(),
+                    },
+                    spells = {
+                        order = 2, type = "group", name = "Spells",
+                        args = BuildBuffSpellOptions(),
+                    },
+                },
             },
 
             aggroHighlight = {

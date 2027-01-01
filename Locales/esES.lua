@@ -350,6 +350,7 @@ local function ApplyTranslations(locale)
     L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Fila 2, de menor a mayor importancia: Reversión, Vínculo vital, Dilatación temporal.";
     L["Big Buffs"] = "Beneficios grandes";
     L["Border Colors (All Bars)"] = "Colores del borde (todas las barras)";
+    L["External"] = "Externo";
     L["External Defensive"] = "Defensivo externo";
     L["Offensive"] = "Ofensivo";
     L["Bar 1"] = "Barra 1";

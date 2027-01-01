@@ -11,7 +11,17 @@ local spells = {
     Offensive = { 194223, 10060, 19574 },
     Others = { 1044, 117679, 200183 },
 };
-local height = 156;
+-- Keep the familiar examples first, then fall back to other tracked buffs.
+for _, category in ipairs(addon.RaidBuffCategories) do
+    local ids = spells[category.key];
+    local priority = {};
+    for i, id in ipairs(ids) do priority[id] = i; end
+    ids = {};
+    for id in pairs(category.effects) do ids[#ids + 1] = id; end
+    table.sort(ids, function(a, b) return (priority[a] or a) < (priority[b] or b); end);
+    spells[category.key] = ids;
+end
+local height = 112;
 
 local function CreateBar(sample)
     local root = CreateFrame("Frame", nil, sample);
@@ -22,15 +32,15 @@ local function CreateBar(sample)
     return root;
 end
 
-local function GetIcon(root, key, index)
+local function GetIcon(root, key, index, spellID)
     root.icons[key] = root.icons[key] or {};
     local icon = root.icons[key][index];
     if not icon then
         icon = CreateFrame("Frame", nil, root.container);
         icon.texture, icon.cooldown, icon.border = addon.CreateRaidBuffVisual(icon, key);
-        icon.texture:SetTexture(addon.GetSpellTexture(spells[key][index]));
         root.icons[key][index] = icon;
     end
+    icon.texture:SetTexture(addon.GetSpellTexture(spellID));
     local color = SweepyBoop.db.profile.raidFrames["buffBorder" .. key];
     icon.border:SetVertexColor(unpack(color));
     icon:Show();
@@ -48,9 +58,16 @@ local function Refresh(self)
         for _, category in ipairs(addon.RaidBuffCategories) do
             local key = category.key;
             local enabled = config[prefix .. "Enabled"] and config[prefix .. key];
-            local count = enabled and layout.maxIcons or 0;
-            for index = 1, count do
-                elements[#elements + 1] = GetIcon(root, key, index);
+            local count = 0;
+            if enabled then
+                local excluded = config[prefix .. key .. "Excluded"];
+                for _, id in ipairs(spells[key]) do
+                    if addon.IsRaidBuffEffectEnabled(category.effects[id], excluded) then
+                        count = count + 1;
+                        elements[#elements + 1] = GetIcon(root, key, count, id);
+                        if count == layout.maxIcons then break end
+                    end
+                end
             end
             local icons = root.icons[key];
             if icons then
@@ -81,8 +98,7 @@ local function Constructor()
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
     label:SetPoint("TOPLEFT", 0, -4);
     local canvas = CreateFrame("Frame", nil, frame);
-    canvas:SetPoint("TOPLEFT", 0, -18);
-    canvas:SetPoint("BOTTOMRIGHT", 0, 0);
+    canvas:SetAllPoints(frame);
     canvas:SetClipsChildren(true);
     local sample = CreateFrame("Frame", nil, canvas);
     sample:SetPoint("CENTER", canvas, "CENTER");

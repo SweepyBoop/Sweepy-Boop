@@ -77,7 +77,7 @@ local function CreateBar(frame)
             layout = GroupLayout(index, 0),
         });
     end
-    return { root = root, container = container, borders = borders };
+    return { root = root, container = container, borders = borders, excluded = {} };
 end
 
 local revision = 0;
@@ -127,6 +127,13 @@ local function ApplyLayout(frame, bar, config, prefix, centerSize)
     for index, category in ipairs(categories) do
         local key = category.key;
         local enabled = config[prefix .. key];
+        local excluded = config[prefix .. key .. "Excluded"];
+        if bar.excluded[key] ~= excluded then
+            container:SetAuraGroupCandidateFilters(key, {
+                includeSpellIDs = category.spellIDs, excludeSpellIDs = excluded,
+            });
+            bar.excluded[key] = excluded;
+        end
         if bar.gap ~= layout.gap then
             container:SetAuraGroupLayout(key, GroupLayout(index, layout.gap));
         end
