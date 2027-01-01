@@ -17,7 +17,7 @@ for _, category in ipairs(addon.RaidBuffCategories) do
     local priority = {};
     for i, id in ipairs(ids) do priority[id] = i; end
     ids = {};
-    for id in pairs(category.spellIDs) do ids[#ids + 1] = id; end
+    for id in pairs(category.effects) do ids[#ids + 1] = id; end
     table.sort(ids, function(a, b) return (priority[a] or a) < (priority[b] or b); end);
     spells[category.key] = ids;
 end
@@ -62,7 +62,7 @@ local function Refresh(self)
             if enabled then
                 local excluded = config[prefix .. key .. "Excluded"];
                 for _, id in ipairs(spells[key]) do
-                    if not (excluded and excluded[id]) then
+                    if addon.IsRaidBuffEffectEnabled(category.effects[id], excluded) then
                         count = count + 1;
                         elements[#elements + 1] = GetIcon(root, key, count, id);
                         if count == layout.maxIcons then break end

@@ -86,8 +86,40 @@ addon.RaidBuffCategories = {
     { key = "Others", name = "Others", classes = others },
 };
 
--- Blizzard expects a boolean set for includeSpellIDs, not the class metadata.
+-- Only equivalent effects share a checkbox. A shared name (Ascendance) or
+-- voice callout (Protection / Spellwarding) alone isn't enough.
+local equivalentTo = {
+    [209426] = 196718, -- Darkness
+    [403876] = 498, -- Divine Protection
+    [1219480] = 114050, -- Ascendance (Elemental)
+    [384352] = 466772, -- Doom Winds
+};
+local wingsName = C_Spell.GetSpellName(454351);
+if wingsName and wingsName == C_Spell.GetSpellName(31884) then
+    equivalentTo[454351] = 31884; -- Avenging Wrath
+elseif wingsName and wingsName == C_Spell.GetSpellName(231895) then
+    equivalentTo[454351] = 231895; -- Crusade
+end
+
+-- Keep every ID in Blizzard's filter, but list each effect only once in settings.
 for _, category in ipairs(addon.RaidBuffCategories) do
     category.spellIDs = {};
-    for id in pairs(category.classes) do category.spellIDs[id] = true; end
+    category.effects = {};
+    for id, class in pairs(category.classes) do
+        category.spellIDs[id] = true;
+        local primary = equivalentTo[id];
+        if not primary or category.classes[primary] ~= class then primary = id; end
+        local ids = category.effects[primary] or { primary };
+        if id ~= primary then ids[#ids + 1] = id; end
+        category.effects[primary] = ids;
+    end
+end
+
+-- Respect older profiles that excluded only one variant until the next toggle.
+function addon.IsRaidBuffEffectEnabled(ids, excluded)
+    if not excluded then return true end
+    for _, id in ipairs(ids) do
+        if not excluded[id] then return true end
+    end
+    return false;
 end

@@ -323,13 +323,17 @@ local AceGUI = LibStub("AceGUI-3.0");
 
 -- AceConfig's tooltipHyperlink shows the native tooltip but can't append the aura ID.
 -- SetCustomData runs after AceConfig wires its callbacks, including the usual OnLeave.
-local function SetBuffSpellData(self, id)
+local function SetBuffSpellData(self, ids)
     self:SetCallback("OnEnter", function(widget)
         local tooltip = LibStub("AceConfigDialog-3.0").tooltip;
         tooltip:SetOwner(widget.frame, "ANCHOR_TOPRIGHT");
-        tooltip:SetSpellByID(id);
+        tooltip:SetSpellByID(ids[1]);
         tooltip:AddLine(" ");
-        tooltip:AddLine("|cFFFFFF00" .. addon.L["Spell ID"] .. "|r " .. id, 1, 1, 1);
+        if #ids > 1 then
+            tooltip:AddLine(string.format(addon.L["Aura spell IDs: %s"], table.concat(ids, ", ")), 1, 1, 0);
+        else
+            tooltip:AddLine("|cFFFFFF00" .. addon.L["Spell ID"] .. "|r " .. ids[1], 1, 1, 1);
+        end
         tooltip:Show();
     end);
 end
@@ -383,23 +387,22 @@ local function BuildBuffSpellOptions()
         local function Setting()
             return "buffBar" .. bar .. category.key .. "Excluded";
         end
-        for id, classFile in pairs(category.classes) do
-            local group = args[classFile];
+        for id, ids in pairs(category.effects) do
+            local group = args[category.classes[id]];
             if group then
                 local name = C_Spell.GetSpellName(id) or "?";
                 group.args[tostring(id)] = {
                     order = index, type = "toggle", width = 1.65,
                     name = SpellIcon(id) .. " " .. name .. " " .. icons[category.key],
-                    dialogControl = buffSpellControl, arg = id,
+                    dialogControl = buffSpellControl, arg = ids,
                     get = function()
-                        local excluded = SweepyBoop.db.profile.raidFrames[Setting()];
-                        return not (excluded and excluded[id]);
+                        return addon.IsRaidBuffEffectEnabled(ids, SweepyBoop.db.profile.raidFrames[Setting()]);
                     end,
                     set = function(_, enabled)
                         -- Replace the set so existing containers detect only the changed group.
                         local key = Setting();
                         local excluded = CopyTable(SweepyBoop.db.profile.raidFrames[key] or {});
-                        excluded[id] = not enabled or nil;
+                        for _, auraID in ipairs(ids) do excluded[auraID] = not enabled or nil; end
                         SetRaidFrameOptionAndRefresh({ key }, next(excluded) and excluded or nil, RefreshBuffBars);
                     end,
                 };
