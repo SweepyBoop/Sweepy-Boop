@@ -364,12 +364,15 @@ local function BuildBuffSpellOptions()
             get = function() return bar; end,
             set = function(_, value) bar = value; end,
         },
+        GENERAL = {
+            order = 1, type = "group", inline = true, name = "General", args = {},
+        },
     };
     for index, classID in ipairs(addon.CLASSORDER) do
         local class = C_CreatureInfo.GetClassInfo(classID);
         if class then
             args[class.classFile] = {
-                order = index, type = "group", inline = true, name = class.className,
+                order = index + 1, type = "group", inline = true, name = class.className,
                 icon = addon.ICON_ID_CLASSES, iconCoords = CLASS_ICON_TCOORDS[class.classFile],
                 args = {},
             };

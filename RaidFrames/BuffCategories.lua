@@ -20,6 +20,7 @@ local external = {
     [147833] = "WARRIOR", -- Intervene
 };
 local defensive = {
+    [377362] = "GENERAL", -- Precognition
     [196555] = "DEMONHUNTER", -- Netherwalk
     [374348] = "EVOKER", -- Renewing Blaze
     [414658] = "MAGE", -- Ice Cold
@@ -48,6 +49,7 @@ local offensive = {
 };
 
 local others = {
+    [5215] = "DRUID", -- Prowl
     [117679] = "DRUID", -- Incarnation: Tree of Life
     [200183] = "PRIEST", -- Apotheosis
     [343818] = "MONK", -- Invoke Chi-Ji
