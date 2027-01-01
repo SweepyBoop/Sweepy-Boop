@@ -318,11 +318,48 @@ local function RefreshBuffBars()
     if addon.RefreshRaidBuffPreviews then addon.RefreshRaidBuffPreviews(); end
 end
 
+local buffSpellControl = "RaidBuffSpellCheckBox-SweepyBoop";
+local AceGUI = LibStub("AceGUI-3.0");
+
+-- AceConfig's tooltipHyperlink shows the native tooltip but can't append the aura ID.
+-- SetCustomData runs after AceConfig wires its callbacks, including the usual OnLeave.
+local function SetBuffSpellData(self, id)
+    self:SetCallback("OnEnter", function(widget)
+        local tooltip = LibStub("AceConfigDialog-3.0").tooltip;
+        tooltip:SetOwner(widget.frame, "ANCHOR_TOPRIGHT");
+        tooltip:SetSpellByID(id);
+        tooltip:AddLine(" ");
+        tooltip:AddLine("|cFFFFFF00" .. addon.L["Spell ID"] .. "|r " .. id, 1, 1, 1);
+        tooltip:Show();
+    end);
+end
+
+AceGUI:RegisterWidgetType(buffSpellControl, function()
+    local widget = AceGUI:Create("CheckBox");
+    widget.type = buffSpellControl;
+    widget.SetCustomData = SetBuffSpellData;
+    return widget;
+end, 1);
+
 local function BuildBuffSpellOptions()
+    local icons = {
+        External = addon.FORMAT_ATLAS("roleicon-tiny-healer", 16),
+        Defensive = addon.FORMAT_ATLAS("roleicon-tiny-tank", 16),
+        Offensive = addon.FORMAT_ATLAS("roleicon-tiny-dps", 16),
+        Others = addon.FORMAT_TEXTURE("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1", 16),
+    };
+    local legend = {};
+    for i, category in ipairs(addon.RaidBuffCategories) do
+        legend[i] = icons[category.key] .. " " .. addon.LocalizeText(category.name);
+    end
     local bar = 1;
     local args = {
+        legend = {
+            order = 0, type = "description", width = "full", fontSize = "medium",
+            name = table.concat(legend, "    "),
+        },
         bar = {
-            order = 0, type = "select", style = "radio", name = "Big Buffs",
+            order = 0.5, type = "select", style = "radio", name = "Big Buffs",
             values = CopyTable(addon.RAID_BUFF_BAR_NAMES),
             get = function() return bar; end,
             set = function(_, value) bar = value; end,
@@ -349,8 +386,8 @@ local function BuildBuffSpellOptions()
                 local name = C_Spell.GetSpellName(id) or "?";
                 group.args[tostring(id)] = {
                     order = index, type = "toggle", width = 1.65,
-                    name = SpellIcon(id) .. " " .. name .. " (" .. id .. ")",
-                    desc = category.name,
+                    name = SpellIcon(id) .. " " .. name .. " " .. icons[category.key],
+                    dialogControl = buffSpellControl, arg = id,
                     get = function()
                         local excluded = SweepyBoop.db.profile.raidFrames[Setting()];
                         return not (excluded and excluded[id]);
