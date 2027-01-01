@@ -318,6 +318,57 @@ local function RefreshBuffBars()
     if addon.RefreshRaidBuffPreviews then addon.RefreshRaidBuffPreviews(); end
 end
 
+local function BuildBuffSpellOptions()
+    local bar = 1;
+    local args = {
+        bar = {
+            order = 0, type = "select", style = "radio", name = "Big Buffs",
+            values = CopyTable(addon.RAID_BUFF_BAR_NAMES),
+            get = function() return bar; end,
+            set = function(_, value) bar = value; end,
+        },
+    };
+    for index, classID in ipairs(addon.CLASSORDER) do
+        local class = C_CreatureInfo.GetClassInfo(classID);
+        if class then
+            args[class.classFile] = {
+                order = index, type = "group", inline = true, name = class.className,
+                icon = addon.ICON_ID_CLASSES, iconCoords = CLASS_ICON_TCOORDS[class.classFile],
+                args = {},
+            };
+        end
+    end
+
+    for index, category in ipairs(addon.RaidBuffCategories) do
+        local function Setting()
+            return "buffBar" .. bar .. category.key .. "Excluded";
+        end
+        for id, classFile in pairs(category.classes) do
+            local group = args[classFile];
+            if group then
+                local name = C_Spell.GetSpellName(id) or "?";
+                group.args[tostring(id)] = {
+                    order = index, type = "toggle", width = 1.65,
+                    name = SpellIcon(id) .. " " .. name .. " (" .. id .. ")",
+                    desc = category.name,
+                    get = function()
+                        local excluded = SweepyBoop.db.profile.raidFrames[Setting()];
+                        return not (excluded and excluded[id]);
+                    end,
+                    set = function(_, enabled)
+                        -- Replace the set so existing containers detect only the changed group.
+                        local key = Setting();
+                        local excluded = CopyTable(SweepyBoop.db.profile.raidFrames[key] or {});
+                        excluded[id] = not enabled or nil;
+                        SetRaidFrameOptionAndRefresh({ key }, next(excluded) and excluded or nil, RefreshBuffBars);
+                    end,
+                };
+            end
+        end
+    end
+    return args;
+end
+
 local function BuildBuffBarOptions()
     local args = {
         preview = {
@@ -832,8 +883,18 @@ addon.GetRaidFrameOptions = function(order)
                 order = 1.5,
                 type = "group",
                 name = "Big Buffs",
-                set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
-                args = BuildBuffBarOptions(),
+                childGroups = "tab",
+                args = {
+                    general = {
+                        order = 1, type = "group", name = "General",
+                        set = function(info, val) SetRaidFrameOptionAndRefresh(info, val, RefreshBuffBars); end,
+                        args = BuildBuffBarOptions(),
+                    },
+                    spells = {
+                        order = 2, type = "group", name = "Spells",
+                        args = BuildBuffSpellOptions(),
+                    },
+                },
             },
 
             aggroHighlight = {

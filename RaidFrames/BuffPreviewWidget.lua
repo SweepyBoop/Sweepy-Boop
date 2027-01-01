@@ -11,6 +11,16 @@ local spells = {
     Offensive = { 194223, 10060, 19574 },
     Others = { 1044, 117679, 200183 },
 };
+-- Keep the familiar examples first, then fall back to other tracked buffs.
+for _, category in ipairs(addon.RaidBuffCategories) do
+    local ids = spells[category.key];
+    local priority = {};
+    for i, id in ipairs(ids) do priority[id] = i; end
+    ids = {};
+    for id in pairs(category.spellIDs) do ids[#ids + 1] = id; end
+    table.sort(ids, function(a, b) return (priority[a] or a) < (priority[b] or b); end);
+    spells[category.key] = ids;
+end
 local height = 156;
 
 local function CreateBar(sample)
@@ -22,15 +32,15 @@ local function CreateBar(sample)
     return root;
 end
 
-local function GetIcon(root, key, index)
+local function GetIcon(root, key, index, spellID)
     root.icons[key] = root.icons[key] or {};
     local icon = root.icons[key][index];
     if not icon then
         icon = CreateFrame("Frame", nil, root.container);
         icon.texture, icon.cooldown, icon.border = addon.CreateRaidBuffVisual(icon, key);
-        icon.texture:SetTexture(addon.GetSpellTexture(spells[key][index]));
         root.icons[key][index] = icon;
     end
+    icon.texture:SetTexture(addon.GetSpellTexture(spellID));
     local color = SweepyBoop.db.profile.raidFrames["buffBorder" .. key];
     icon.border:SetVertexColor(unpack(color));
     icon:Show();
@@ -48,9 +58,16 @@ local function Refresh(self)
         for _, category in ipairs(addon.RaidBuffCategories) do
             local key = category.key;
             local enabled = config[prefix .. "Enabled"] and config[prefix .. key];
-            local count = enabled and layout.maxIcons or 0;
-            for index = 1, count do
-                elements[#elements + 1] = GetIcon(root, key, index);
+            local count = 0;
+            if enabled then
+                local excluded = config[prefix .. key .. "Excluded"];
+                for _, id in ipairs(spells[key]) do
+                    if not (excluded and excluded[id]) then
+                        count = count + 1;
+                        elements[#elements + 1] = GetIcon(root, key, count, id);
+                        if count == layout.maxIcons then break end
+                    end
+                end
             end
             local icons = root.icons[key];
             if icons then
