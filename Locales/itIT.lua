@@ -353,6 +353,7 @@ L["Top row: Echo, Dream Breath."] = "Riga superiore: Eco, Soffio del Sogno.";
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Riga 2, dal meno al più importante: Reversione, Vincolo Vitale, Dilatazione Temporale.";
 L["Big Buffs"] = "Benefici grandi";
 L["Border Colors (All Bars)"] = "Colori dei bordi (tutte le barre)";
+L["External"] = "Esterno";
 L["External Defensive"] = "Difensivo esterno";
 L["Offensive"] = "Offensivo";
 L["Bar 1"] = "Barra 1";

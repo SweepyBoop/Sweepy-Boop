@@ -353,6 +353,7 @@ L["Top row: Echo, Dream Breath."] = "Верхний ряд: Эхо, Дыхани
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Ряд 2, от менее важного к более важному: Реверсия, Жизненная связь, Растяжение времени.";
 L["Big Buffs"] = "Крупные усиления";
 L["Border Colors (All Bars)"] = "Цвета рамок (все панели)";
+L["External"] = "Внешняя";
 L["External Defensive"] = "Внешняя защита";
 L["Offensive"] = "Атака";
 L["Bar 1"] = "Панель 1";

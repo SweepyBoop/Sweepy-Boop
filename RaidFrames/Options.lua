@@ -406,9 +406,10 @@ local function BuildBuffBarOptions()
         };
         for index, category in ipairs(addon.RaidBuffCategories) do
             args[prefix .. category.key] = {
-                order = order + 1 + index, type = "toggle", name = category.name,
+                order = order + 1 + index, type = "toggle",
+                name = category.key == "External" and "External" or category.name,
                 disabled = Disabled,
-                desc = descriptions[category.key],
+                desc = category.key == "External" and category.name or descriptions[category.key],
             };
         end
         local function RowBreak(position)

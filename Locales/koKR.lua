@@ -353,6 +353,7 @@ L["Top row: Echo, Dream Breath."] = "상단 행: 메아리, 꿈의 숨결.";
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "2행, 낮은 중요도부터 높은 중요도: 회귀, 생명 결속, 시간 팽창.";
 L["Big Buffs"] = "큰 강화 효과";
 L["Border Colors (All Bars)"] = "테두리 색상 (모든 바)";
+L["External"] = "외생기";
 L["External Defensive"] = "외부 생존기";
 L["Offensive"] = "공격";
 L["Bar 1"] = "바 1";

@@ -353,6 +353,7 @@ L["Top row: Echo, Dream Breath."] = "頂列：迴響、夢息。";
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "第 2 列，由低到高重要度：逆轉、生命綁定、時間膨脹。";
 L["Big Buffs"] = "大型增益";
 L["Border Colors (All Bars)"] = "邊框顏色（所有增益列）";
+L["External"] = "外部";
 L["External Defensive"] = "外部防禦";
 L["Offensive"] = "進攻";
 L["Bar 1"] = "增益列 1";

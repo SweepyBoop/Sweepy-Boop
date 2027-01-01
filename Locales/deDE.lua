@@ -353,6 +353,7 @@ L["Top row: Echo, Dream Breath."] = "Obere Reihe: Echo, Traumatem.";
 L["Row 2, least-to-most important: Reversion, Lifebind, Time Dilation."] = "Reihe 2, vom unwichtigsten zum wichtigsten: Umkehrung, Lebensbund, Zeitdilatation.";
 L["Big Buffs"] = "Große Stärkungszauber";
 L["Border Colors (All Bars)"] = "Randfarben (alle Leisten)";
+L["External"] = "Extern";
 L["External Defensive"] = "Externe Defensive";
 L["Offensive"] = "Offensiv";
 L["Bar 1"] = "Leiste 1";
