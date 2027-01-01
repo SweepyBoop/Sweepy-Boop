@@ -164,7 +164,7 @@ local applyLayout = [[
     -- Preflight dependencies before the first write. A pet layout can change
     -- since preparation. Only the leading pet follows the last member; never
     -- move a pet that is now chained below another pet.
-    local border, lead = self:GetAttribute("border"), nil
+    local border, lead, leadKey = self:GetAttribute("border"), nil, nil
     if not fresh then
         if border then
             local frame = self:GetFrameRef("border")
@@ -172,14 +172,27 @@ local applyLayout = [[
         else
             for j = 1, self:GetAttribute("pets") do
                 local pet = self:GetFrameRef("petFrame"..j)
-                if pet:IsShown() then lead = pet; break end
+                if pet:IsShown() then lead, leadKey = pet, "petFrame"..j; break end
             end
         end
     end
     local extras, matched = self:GetAttribute("extras"), 0
+    -- Prefer the current pet's own prepared point. A formerly chained pet
+    -- can inherit the prepared leader's anchor, never its frame or bounds.
+    local leadPoint, promoted
+    if lead then
+        if not lead:IsProtected() then return "dependency:pet" end
+        for j = 1, extras do
+            if self:GetFrameRef("extra"..j) == lead then leadPoint = j; break end
+        end
+        if not leadPoint then
+            leadPoint = self:GetAttribute("leadTemplate")
+            promoted = true
+        end
+    end
     for j = 1, extras do
-        local frame = self:GetFrameRef("extra"..j)
-        if not fresh and (border or frame == lead) then
+        if not fresh and (border or j == leadPoint) then
+            local frame = lead or self:GetFrameRef("extra"..j)
             local point, from = self:GetAttribute("point"..j), self:GetFrameRef("from"..j)
             local found = false
             for k = 1, frame:GetNumPoints() do
@@ -188,7 +201,7 @@ local applyLayout = [[
                     and x == self:GetAttribute("x"..j) and y == self:GetAttribute("y"..j) then found = true end
             end
             if not found or frame:GetEffectiveScale() ~= scale then return "dependency:points "..point end
-            local fx, ft, fb, fw = self:RunAttribute("bounds", "extra"..j)
+            local fx, ft, fb, fw = self:RunAttribute("bounds", leadKey or "extra"..j)
             local bx, bt, bb, bw = self:RunAttribute("bounds", "from"..j)
             if not fx or not bx then return "dependency:rect" end
             local dx, dy = fx-bx, ft-bb
@@ -213,13 +226,14 @@ local applyLayout = [[
         member:SetPoint("TOP", self:GetFrameRef("slot"..i), "TOP", 0, 0)
     end
     for j = 1, extras do
-        local frame = self:GetFrameRef("extra"..j)
-        if fresh or border or frame == lead then
+        if fresh or border or j == leadPoint then
+            local frame = lead or self:GetFrameRef("extra"..j)
             frame:SetPoint(self:GetAttribute("point"..j), self:GetFrameRef("to"..j), self:GetAttribute("other"..j),
                 self:GetAttribute("x"..j), self:GetAttribute("y"..j))
         end
     end
     if fresh then return "prepared" end
+    if promoted and self:GetAttribute("trace") then self:SetAttribute("lastPromotion", self:GetAttribute("serial")) end
     return "rebound"..detail.." extras="..matched
 ]];
 
@@ -280,8 +294,10 @@ local function Configure(plan, slots, originals)
     if border then driver:SetFrameRef("border", party.borderFrame) end
     driver:SetAttribute("border", border);
     local pets = party.petUnitFrames or {};
+    local lead, template;
     for j, pet in ipairs(pets) do
         if not pet:IsProtected() then return "unprotected pet" end
+        if not border and not lead and pet:IsShown() then lead = pet end
         driver:SetFrameRef("petFrame" .. j, pet);
     end
     driver:SetAttribute("pets", #pets);
@@ -297,6 +313,7 @@ local function Configure(plan, slots, originals)
                 end
             elseif a ~= "TOP" or b ~= "BOTTOM" or row ~= count then return "pet shape" end
             extras = extras + 1;
+            if frame == lead then template = extras end
             driver:SetFrameRef("extra" .. extras, frame);
             driver:SetAttribute("point" .. extras, a);
             driver:SetAttribute("other" .. extras, b);
@@ -307,6 +324,8 @@ local function Configure(plan, slots, originals)
         end
     end
     if border and extras ~= 2 then return "border missing" end
+    driver:SetAttribute("leadTemplate", template);
+    plan.leadTemplate = template and originals[lead];
     driver:SetAttribute("extras", extras);
     driver:SetAttribute("unused", unused);
     driver:SetAttribute("count", count);
@@ -347,7 +366,8 @@ function repair.Snapshot()
     for i = 1, count do
         states[i] = driver:GetAttribute("pet" .. i) .. "=" .. (driver:GetAttribute("state-pet" .. i) or "?");
     end
-    return ("%s #%d %s %s [%s] refresh=%s hits=%d lastWrite=%s"):format(status, driver:GetAttribute("serial") or 0,
+    return ("%s #%d %s %s [%s] refresh=%s hits=%d lastWrite=%s lastPromotion=%s"):format(status, driver:GetAttribute("serial") or 0,
         driver:GetAttribute("trigger") or "-", driver:GetAttribute("outcome") or "-", table.concat(states, ","),
-        refreshStatus, driver:GetAttribute("refreshCount") or 0, driver:GetAttribute("lastWrite") or "-");
+        refreshStatus, driver:GetAttribute("refreshCount") or 0, driver:GetAttribute("lastWrite") or "-",
+        driver:GetAttribute("lastPromotion") or "-");
 end
