@@ -48,6 +48,13 @@ function Frame:SetText(text) self.text = text end
 function Frame:SetUsingParentLevel(enabled) self.usingParentLevel = enabled end
 function Frame:SetIcon(icon) self.icon = icon end
 function Frame:SetDurationCooldown(cooldown) self.cooldown = cooldown end
+function Frame:GetCountdownFontString()
+    self.countdownText = self.countdownText or {
+        GetFont = function() return "MockFont", 12, "OUTLINE" end,
+        SetFont = function(text, _, size) text.size = size end,
+    }
+    return self.countdownText
+end
 function Frame:SetCountdownMillisecondsThreshold(seconds)
     assert(not secret or not self.parent.restricted, "write to a restricted aura button's cooldown")
     self.threshold = seconds
@@ -64,7 +71,7 @@ function Frame:AddAuraSlot(key, filter, options)
     self.slots[key] = { filter = filter, options = options, button = button }
 end
 for _, method in ipairs({ "SetTexCoord", "SetDrawBling", "SetDrawSwipe",
-    "SetReverse", "SetHideCountdownNumbers", "SetSwipeColor", "GetCountdownFontString", "SetDrawEdge",
+    "SetReverse", "SetHideCountdownNumbers", "SetSwipeColor", "SetDrawEdge",
     "SetMouseClickEnabled", "SetAuraProcessingPolicy", "SetWidth", "SetEdgeTexture",
     "SetTextColor", "SetClipsChildren", "SetHorizTile", "SetVertTile" }) do Frame[method] = noop end
 function Frame:CreateTexture(_, layer)
@@ -114,7 +121,7 @@ local aceGUI = {
 }
 function LibStub() return aceGUI end
 local addon = {
-    PROJECT_MAINLINE = true, MAX_ARENA_SIZE = 3, COUNTDOWN_FONT_SIZE_COEFFICIENT = 0.375,
+    PROJECT_MAINLINE = true, MAX_ARENA_SIZE = 3, COUNTDOWN_FONT_SIZE_COEFFICIENT = 0.375, DR_COUNTDOWN_FONT_SCALE = 0.425,
     INTERFACE_SWEEPY = "Interface/AddOns/SweepyBoop/",
     DEFENSIVE_AURA_BORDER_COLORS = { Defensive = { 0, 1, 0 }, External = { 0, 0, 1 } },
     ARENA_OFFENSIVE_ICON_STYLE = { BASE_SIZE = 36, STOCK_SIZE = 34, ICON_INSET = 1,
@@ -143,6 +150,7 @@ UIParent = CreateFrame("Frame")
 local raidButton = CreateFrame("Frame", nil, UIParent)
 local raidIcon, raidCooldown, raidBacking, raidBorder = addon.CreateImportantAuraVisual(raidButton, "RaidShadow")
 assert(not raidIcon.mask and not raidCooldown.swipe and raidBacking.color[4] == 1)
+assert(raidCooldown:GetCountdownFontString().size == 13)
 assert(raidBorder.asset == "RaidShadow" and raidBorder.width == 48)
 local function makeRoster()
     local arena = CreateFrame("Frame", nil, UIParent)
@@ -217,6 +225,7 @@ for _, key in ipairs({"External", "Defensive", "Important", "CrowdControl"}) do
         assert(texture.texelBias == 0 and texture.pixelSnap == false)
     end
     assert(button.cooldown.swipe == plate.asset and button.cooldown.usingParentLevel and button.cooldown.threshold == 3)
+    assert(button.cooldown:GetCountdownFontString().size == 15)
     assert(slot.filter == filters[key] and not slot.options.candidateFilters)
     assert(slot.options.sortMethod == AuraContainerSortMethod.AuraInstanceIDOnly)
     assert(slot.options.sortDirection == AuraContainerSortDirection.Reverse)
@@ -278,6 +287,7 @@ assert(captions == 1, "only the right sample has a caption")
 assert(widget.icon.point[2] == widget.stockIcon and widget.icon.scale == root.scale)
 assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
 assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 8)
+assert(widget.cooldown:GetCountdownFontString().size == 15)
 assert(widget.stealthIcon.point[2] == widget.stealthStockIcon)
 assert(widget.stealthIcon.parent.alpha == stealthedMember.alpha)
 assert(widget.stealthIcon.layers.ARTWORK.asset == stealthIndicator.layers.ARTWORK.asset)

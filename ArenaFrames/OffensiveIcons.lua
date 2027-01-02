@@ -55,13 +55,13 @@ local function SetInset(region, frame, inset)
     region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset);
 end
 
-local function CreateAuraVisual(frame, inset, noCooldown)
+local function CreateAuraVisual(frame, inset, countdownFontScale)
     frame:SetSize(baseIconSize, baseIconSize);
 
     local icon = frame:CreateTexture(nil, "ARTWORK");
     SetInset(icon, frame, inset);
     icon:SetTexCoord(unpack(style.ICON_TEX_COORDS));
-    if noCooldown then return icon end
+    if not countdownFontScale then return icon end
 
     local cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate");
     cooldown:SetAllPoints(icon);
@@ -74,7 +74,7 @@ local function CreateAuraVisual(frame, inset, noCooldown)
     if text then
         local font, _, flags = text:GetFont();
         if font then
-            text:SetFont(font, math.floor(baseIconSize * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
+            text:SetFont(font, math.floor(baseIconSize * countdownFontScale), flags);
         end
     end
     return icon, cooldown;
@@ -82,7 +82,7 @@ end
 
 -- Shared with raid-frame Big Buffs; keep their existing shadow and edge styling.
 function addon.CreateImportantAuraVisual(frame, shadowTexture)
-    local icon, cooldown = CreateAuraVisual(frame, style.ICON_INSET);
+    local icon, cooldown = CreateAuraVisual(frame, style.ICON_INSET, addon.COUNTDOWN_FONT_SIZE_COEFFICIENT);
     local backdrop = frame:CreateTexture(nil, "BACKGROUND");
     backdrop:SetAllPoints(frame);
     backdrop:SetColorTexture(unpack(style.BACKDROP_COLOR));
@@ -106,7 +106,8 @@ local function PreserveSubpixelEdges(texture)
 end
 
 function addon.CreateArenaBigAuraVisual(frame, noCooldown)
-    local icon, cooldown = CreateAuraVisual(frame, 2.95, noCooldown);
+    -- Match the DR countdowns on the same arena frames.
+    local icon, cooldown = CreateAuraVisual(frame, 2.95, not noCooldown and addon.DR_COUNTDOWN_FONT_SCALE);
 
     -- Keep the feathered outer edge neutral. The inset allows the plate's alpha
     -- to reach one before any colored rim pixels, covering lower-priority art.
