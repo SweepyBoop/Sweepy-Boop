@@ -10,7 +10,7 @@ local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewHeight = 180;
 local previewCategory = addon.ArenaBigAuraCategories[3]; -- Important buffs
 local sampleSpells = { External = 102342, Defensive = 871, Important = 12472, CrowdControl = 118 };
-local sampleDuration = 10;
+local sampleDuration = 8;
 
 function addon.SetArenaBigAuraPreviewCategory(category)
     previewCategory = category;
@@ -46,7 +46,7 @@ function addon.CreateArenaPreviewUnitFrame(parent)
 end
 
 local function RestartPreview(widget)
-    widget.cooldown:SetCooldown(GetTime() - ( sampleDuration - 2.5 ), sampleDuration);
+    widget.cooldown:SetCooldown(GetTime(), sampleDuration);
 end
 
 local function StopPreview(widget)

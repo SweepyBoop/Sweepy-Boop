@@ -277,7 +277,7 @@ end
 assert(captions == 1, "only the right sample has a caption")
 assert(widget.icon.point[2] == widget.stockIcon and widget.icon.scale == root.scale)
 assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
-assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 2.5)
+assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 8)
 assert(widget.stealthIcon.point[2] == widget.stealthStockIcon)
 assert(widget.stealthIcon.parent.alpha == stealthedMember.alpha)
 assert(widget.stealthIcon.layers.ARTWORK.asset == stealthIndicator.layers.ARTWORK.asset)
@@ -294,8 +294,11 @@ for _, icon in ipairs({stealthIndicator, widget.icon, widget.stealthIcon}) do
     assert(icon.scale == root.scale and icon.point[4] == root.point[4] and icon.point[5] == root.point[5])
 end
 
+widget.cooldown.remaining = 4.25
 options.set({"arenaOffensiveIconDecimalThreshold"}, 0)
-assert(widget.cooldown.threshold == 0 and cc.threshold == 0)
+assert(widget.cooldown.threshold == 0 and cc.threshold == 0 and widget.cooldown.remaining == 4.25)
+widget.cooldown:OnCooldownDone()
+assert(widget.cooldown.remaining == 8)
 options.set({"arenaOffensiveIconOffsetX"}, 0)
 options.set({"arenaOffensiveIconOffsetY"}, 0)
 options.set({"arenaOffensiveIconScale"}, 1)
