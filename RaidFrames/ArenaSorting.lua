@@ -276,7 +276,17 @@ local function Apply()
     end
     active = plan;
     if Sample("apply") ~= "ok" then Restore(); reason = "binding verification failed"; return end
-    if prepared then repair.Arm(plan) end
+    if prepared then
+        -- A chained pet may become the leader in combat. Only a pet still
+        -- targeting our slot will be restored, to the native last member
+        -- rather than to its former (possibly hidden) predecessor.
+        if plan.leadTemplate then
+            for _, pet in ipairs(plan.party.petUnitFrames) do
+                if not originals[pet] then originals[pet] = plan.leadTemplate end
+            end
+        end
+        repair.Arm(plan);
+    end
     if history then stats.applied = stats.applied + 1 end
     local labels = {};
     for i, member in ipairs(plan.members) do labels[i] = member.unit end
