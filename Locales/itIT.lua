@@ -210,7 +210,8 @@ L["Nameplate + icon"] = "Barra del nome + icona";
 L["Nameplate + pulsing icon"] = "Barra del nome + icona pulsante";
 
 L["Arena frames"] = "Riquadri arena";
-L["Important buff alerts"] = "Avvisi per buff importanti";
+L["Big auras"] = "Aure grandi";
+L["Blizzard position"] = "Posizione Blizzard";
 L["Voice announcements"] = "Annunci vocali";
 L["Voice"] = "Voce";
 L["Female - Gemma"] = "Femminile - Gemma";

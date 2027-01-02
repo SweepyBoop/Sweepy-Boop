@@ -16,7 +16,7 @@ The user approved both Sting clips on 2026-11-02. Chimaeral Sting is spoken as `
 
 ## Objective
 
-Add optional spoken announcements for important enemy auras shown by SweepyBoop's standalone arena important-buff bars.
+Add optional spoken announcements for curated arena auras, independently of the Big auras icon. The original standalone arena important-buff display has since been replaced by [Arena Big auras](ArenaBigAuras.md).
 
 The feature should:
 

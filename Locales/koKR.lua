@@ -210,7 +210,8 @@ L["Nameplate + icon"] = "이름표 + 아이콘";
 L["Nameplate + pulsing icon"] = "이름표 + 깜박이는 아이콘";
 
 L["Arena frames"] = "투기장 프레임";
-L["Important buff alerts"] = "중요 강화 효과 알림";
+L["Big auras"] = "큰 오라";
+L["Blizzard position"] = "블리자드 기본 위치";
 L["Voice announcements"] = "음성 알림";
 L["Voice"] = "음성";
 L["Female - Gemma"] = "여성 - Gemma";

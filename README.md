@@ -64,6 +64,10 @@ Players can have 2 per-opponent bars attached to the corresponding arena opponen
 
 The arena frame groups will anchor to the first arena frame addon found, if none is found they will anchor to Blizzard default arena frames.
 
+## Arena Big auras (Retail)
+
+Under **Arena frames → Big auras**, replace Blizzard's arena crowd-control icon with one aura per opponent. Crowd control takes priority over important buffs, then major defensives and external defensives. Start at Blizzard's position or choose another anchor, then adjust size, X/Y offsets, and when countdowns switch to decimals. Set the decimal threshold to **0** for whole seconds only. This only affects Blizzard's compact arena frames; voice announcements are separate.
+
 ## Friendly player / pet icons
 
 ![Class icon with names](https://github.com/user-attachments/assets/14eaeb57-c363-4869-b827-ab0a9312abfa)
