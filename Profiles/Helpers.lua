@@ -29,6 +29,7 @@ function addon.RemoveObsoleteProfileSettings(profile)
             arenaFrames.arenaOffensiveIconScale = pixelSize / addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
         end
         arenaFrames.arenaOffensiveIconSize = nil;
+        arenaFrames.arenaOffensiveIconAnchor = nil; -- X/Y offsets now always use the stock icon's position.
 
         -- Big auras replaces the standalone enemy aura groups (not standalone cooldown bars).
         for key in pairs(arenaFrames) do

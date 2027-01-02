@@ -169,7 +169,6 @@ local defaults = {
             arenaOffensiveIconScale = 1,
             arenaOffensiveIconOffsetX = 0,
             arenaOffensiveIconOffsetY = 0,
-            arenaOffensiveIconAnchor = "STOCK",
             arenaOffensiveIconDecimalThreshold = 3,
 
             arenaImportantAuraVoiceEnabled = false,

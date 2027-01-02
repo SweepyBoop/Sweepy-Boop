@@ -211,7 +211,6 @@ L["Nameplate + pulsing icon"] = "Nameplate + pulsing icon";
 
 L["Arena frames"] = "Arena frames";
 L["Big auras"] = "Big auras";
-L["Blizzard position"] = "Blizzard position";
 L["100% matches Blizzard's arena icon."] = "100% matches Blizzard's arena icon.";
 L["Border colors"] = "Border colors";
 L["Important Buff"] = "Important Buff";

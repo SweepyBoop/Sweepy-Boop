@@ -211,7 +211,6 @@ L["Nameplate + pulsing icon"] = "Индикатор + пульсирующий �
 
 L["Arena frames"] = "Рамки арены";
 L["Big auras"] = "Крупные ауры";
-L["Blizzard position"] = "Позиция Blizzard";
 L["Voice announcements"] = "Голосовые оповещения";
 L["Voice"] = "Голос";
 L["Female - Gemma"] = "Женский - Gemma";

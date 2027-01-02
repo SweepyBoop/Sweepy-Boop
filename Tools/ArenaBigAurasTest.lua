@@ -93,7 +93,7 @@ CustomAuraContainerAuraProcessingPolicy = { None = 0 }
 AuraContainerSortMethod = { AuraInstanceIDOnly = 8 }
 AuraContainerSortDirection = { Reverse = 1 }
 local config = { arenaOffensiveIconsEnabled = true,
-    arenaOffensiveIconAnchor = "STOCK", arenaOffensiveIconDecimalThreshold = 3 }
+    arenaOffensiveIconAnchor = "RIGHT", arenaOffensiveIconDecimalThreshold = 3 } -- Legacy anchor must be ignored.
 SweepyBoop = { db = { profile = { arenaFrames = config } } }
 local aceGUI = {
     GetWidgetVersion = noop,
@@ -193,16 +193,16 @@ end
 local cc = container.slots.CrowdControl.button.cooldown
 firstMember:Hide(); assert(not root:IsVisible()); firstMember:Show(); assert(root:IsVisible())
 locked, secret = true, true
-config.arenaOffensiveIconAnchor, config.arenaOffensiveIconScale = "RIGHT", 1.5
+config.arenaOffensiveIconScale = 1.5
 config.arenaOffensiveIconOffsetX, config.arenaOffensiveIconOffsetY = 10, -12
 config.arenaOffensiveIconDecimalThreshold = 6
 SweepyBoop:UpdateArenaOffensiveIcons()
-assert(root.point[2] == stock and cc.threshold == 3)
+assert(root.point[2] == stock and root.point[4] == 0 and root.point[5] == 0 and cc.threshold == 3)
 event("ARENA_OPPONENT_UPDATE", "arena1", "seen")
 assert(container.refreshes == 1 and containers[2].refreshes == 0)
 locked = false
 event("PLAYER_REGEN_ENABLED")
-assert(root.point[1] == "RIGHT" and root.point[2] == firstMember and root.point[3] == "RIGHT")
+assert(root.point[1] == "CENTER" and root.point[2] == stock and root.point[3] == "CENTER")
 assert(math.abs(root.width * root.scale - 51) < 0.001)
 assert(math.abs(root.point[4] * root.scale - 10) < 0.001)
 assert(math.abs(root.point[5] * root.scale + 12) < 0.001 and cc.threshold == 3)
@@ -214,6 +214,7 @@ assert(tabs.offensiveIcons.name == "Big auras" and tabs.offensiveIcons.order == 
 assert(tabs.drFixed.order == 2 and tabs.voiceAnnouncements.order == 3)
 assert(tabs.offensiveIcons.args.arenaOffensiveIconScale.isPercent)
 local auraArgs = tabs.offensiveIcons.args
+assert(not auraArgs.arenaOffensiveIconAnchor)
 local colorPickers = 0
 for key, option in pairs(auraArgs) do
     assert(not key:lower():find("standalone"))
@@ -225,13 +226,11 @@ local widget = constructors[auraArgs.preview.dialogControl]()
 widget.frame:Show(); widget:OnAcquire()
 assert(widget.texture.asset == 12472 and widget.rim.color[1] == 1)
 assert(widget.label.text == "Preview: Important Buff")
-assert(widget.icon.point[2] == widget.member and widget.icon.scale == root.scale)
+assert(widget.icon.point[2] == widget.stockIcon and widget.icon.scale == root.scale)
 assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
 assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 2.5)
 options.set({"arenaOffensiveIconDecimalThreshold"}, 0)
 assert(widget.cooldown.threshold == 0 and cc.threshold == 0)
-options.set({"arenaOffensiveIconAnchor"}, "STOCK")
-assert(widget.icon.point[2] == widget.stockIcon and root.point[2] == stock)
 options.set({"arenaOffensiveIconOffsetX"}, 0)
 options.set({"arenaOffensiveIconOffsetY"}, 0)
 options.set({"arenaOffensiveIconScale"}, 1)
@@ -268,12 +267,13 @@ assert(stock.alpha == 0.7 and stock.motion and not root.shown)
 
 local loaded = { arenaFrames = { arenaStandaloneOffensiveIconsEnabled = true, arenaStandaloneOffensiveIconMaxIcons = 2,
     standaloneBars = {}, arenaOffensiveIconOffsetX = 12, arenaOffensiveIconSize = 55,
-    arenaImportantAuraVoiceEnabled = true } }
+    arenaOffensiveIconAnchor = "RIGHT", arenaImportantAuraVoiceEnabled = true } }
 addon.RemoveObsoleteProfileSettings(loaded)
 assert(loaded.arenaFrames.arenaStandaloneOffensiveIconsEnabled == nil)
 assert(loaded.arenaFrames.arenaStandaloneOffensiveIconMaxIcons == nil)
 assert(loaded.arenaFrames.standaloneBars and loaded.arenaFrames.arenaOffensiveIconOffsetX == 12)
 assert(loaded.arenaFrames.arenaImportantAuraVoiceEnabled)
+assert(loaded.arenaFrames.arenaOffensiveIconAnchor == nil)
 assert(loaded.arenaFrames.arenaOffensiveIconSize == nil)
 assert(math.abs(loaded.arenaFrames.arenaOffensiveIconScale * 34 - 55) < 0.001)
 local mixed = { arenaFrames = { arenaOffensiveIconSize = 55, arenaOffensiveIconScale = 1 } }

@@ -66,7 +66,7 @@ The arena frame groups will anchor to the first arena frame addon found, if none
 
 ## Arena Big auras (Retail)
 
-Under **Arena frames → Big auras**, replace Blizzard's arena crowd-control icon with one aura per opponent. Crowd control takes priority over important buffs, then major defensives and external defensives. Start at Blizzard's position or choose another anchor, then adjust icon size (**100%** matches Blizzard), X/Y offsets, and when countdowns switch to decimals. Set the decimal threshold to **0** for whole seconds only. Customize the rounded border color for each aura category. This only affects Blizzard's compact arena frames; voice announcements are separate.
+Under **Arena frames → Big auras**, replace Blizzard's arena crowd-control icon with one aura per opponent. Crowd control takes priority over important buffs, then major defensives and external defensives. Adjust icon size (**100%** matches Blizzard), X/Y offsets (**0/0** is Blizzard's position), and when countdowns switch to decimals. Set the decimal threshold to **0** for whole seconds only. Customize the rounded border color for each aura category. This only affects Blizzard's compact arena frames; voice announcements are separate.
 
 ## Friendly player / pet icons
 

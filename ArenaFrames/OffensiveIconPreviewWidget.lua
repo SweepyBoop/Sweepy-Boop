@@ -9,6 +9,7 @@ if ( AceGUI:GetWidgetVersion(Type) or 0 ) >= Version then return end
 local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewHeight = 180;
 local previewCategory = addon.ArenaBigAuraCategories[3]; -- Important buffs
+local sampleSpells = { External = 102342, Defensive = 871, Important = 12472, CrowdControl = 118 };
 local sampleDuration = 10;
 
 function addon.SetArenaBigAuraPreviewCategory(category)
@@ -59,11 +60,11 @@ local function RefreshPreview(widget)
     local config = SweepyBoop.db.profile.arenaFrames;
     if widget.category ~= previewCategory then
         widget.category = previewCategory;
-        widget.texture:SetTexture(addon.GetSpellTexture(previewCategory.previewSpellID));
+        widget.texture:SetTexture(addon.GetSpellTexture(sampleSpells[previewCategory.key]));
     end
     widget.label:SetText(( widget.labelText or addon.L["Preview"] ) .. ": " .. addon.L[previewCategory.name]);
     widget.rim:SetVertexColor(unpack(addon.GetArenaBigAuraBorderColor(config, previewCategory)));
-    addon.AnchorArenaBigAura(widget.icon, widget.member, widget.stockIcon, config);
+    addon.PositionArenaBigAura(widget.icon, widget.stockIcon, config);
     addon.SetArenaBigAuraDecimalThreshold(widget.cooldown, config.arenaOffensiveIconDecimalThreshold);
     widget.canvas:SetAlpha(config.arenaOffensiveIconsEnabled and 1 or 0.45);
     widget.disabledText:SetShown(not config.arenaOffensiveIconsEnabled);
@@ -104,7 +105,7 @@ local function Constructor()
     local icon = CreateFrame("Frame", nil, member);
     local texture, cooldown, rim = addon.CreateArenaBigAuraVisual(icon);
     local widget = {
-        type = Type, frame = frame, canvas = canvas, member = member, stockIcon = stockIcon,
+        type = Type, frame = frame, canvas = canvas, stockIcon = stockIcon,
         icon = icon, texture = texture, cooldown = cooldown, rim = rim, label = label, disabledText = disabledText,
     };
     function widget:OnAcquire()

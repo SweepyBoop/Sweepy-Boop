@@ -183,9 +183,9 @@ addon.GetMainlineArenaFrameOptions = function(order)
             disabled = BigAurasDisabled, width = "relative", relWidth = 0.32,
         };
     end
-    local decimals = AuraRange(4, "Decimal threshold", 0, 20, 0.5);
+    local decimals = AuraRange(6, "Decimal threshold", 0, 20, 0.5);
     decimals.desc = addon.L["Show decimal countdowns below this many seconds."] .. "\n\n" .. addon.L["Set to 0 for whole seconds only."];
-    local size = AuraRange(5, "Icon size", 0.5, 3, 0.01);
+    local size = AuraRange(3, "Icon size", 0.5, 3, 0.01);
     size.isPercent = true;
     size.desc = "100% matches Blizzard's arena icon.";
 
@@ -211,19 +211,10 @@ addon.GetMainlineArenaFrameOptions = function(order)
                         order = 2, type = "toggle", width = "full", name = "Enabled",
                         desc = "Replaces Blizzard's arena CC icon with one aura per opponent: crowd control, then important buffs, major defensives, and external defensives.",
                     },
-                    arenaOffensiveIconAnchor = {
-                        order = 3, type = "select", width = "relative", relWidth = 0.32,
-                        name = "Anchor", disabled = BigAurasDisabled,
-                        values = {
-                            STOCK = "Blizzard position", LEFT = "Left", CENTER = "Center", RIGHT = "Right",
-                            TOP = "Top", BOTTOM = "Bottom",
-                        },
-                        sorting = { "STOCK", "LEFT", "CENTER", "RIGHT", "TOP", "BOTTOM" },
-                    },
-                    arenaOffensiveIconDecimalThreshold = decimals,
                     arenaOffensiveIconScale = size,
-                    arenaOffensiveIconOffsetX = AuraRange(6, "X offset", -200, 200, 1),
-                    arenaOffensiveIconOffsetY = AuraRange(7, "Y offset", -150, 150, 1),
+                    arenaOffensiveIconOffsetX = AuraRange(4, "X offset", -200, 200, 1),
+                    arenaOffensiveIconOffsetY = AuraRange(5, "Y offset", -150, 150, 1),
+                    arenaOffensiveIconDecimalThreshold = decimals,
                 },
             },
             drFixed = {

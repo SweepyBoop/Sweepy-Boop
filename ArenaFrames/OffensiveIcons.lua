@@ -10,25 +10,17 @@ local generationHooked;
 local layoutPending;
 local stylePending;
 local roundedShape = addon.INTERFACE_SWEEPY .. "Art/ArenaBigAuraRounded";
-
-local anchorPoints = {
-    LEFT = { "LEFT", "LEFT" },
-    CENTER = { "CENTER", "CENTER" },
-    RIGHT = { "RIGHT", "RIGHT" },
-    TOP = { "BOTTOM", "TOP" },
-    BOTTOM = { "TOP", "BOTTOM" },
-};
+local defensiveColors = addon.DEFENSIVE_AURA_BORDER_COLORS;
 
 -- Bottom to top: later slots cover earlier ones at the same position. These are
 -- Blizzard's aura filters, not spell-ID lists. `!` excludes a classification so
 -- an important defensive remains a defensive and a major one wins over external.
 -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_FrameXMLUtil/AuraUtil.lua#L270-L319
-local defensiveColors = addon.DEFENSIVE_AURA_BORDER_COLORS;
 local categories = {
-    { key = "External", name = "External Defensive", previewSpellID = 102342, filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = defensiveColors.External },
-    { key = "Defensive", name = "Major Defensive", previewSpellID = 871, filter = "HELPFUL|BIG_DEFENSIVE", color = defensiveColors.Defensive },
-    { key = "Important", name = "Important Buff", previewSpellID = 12472, filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = style.HIGHLIGHT_COLOR },
-    { key = "CrowdControl", name = "Crowd Control", previewSpellID = 118, filter = "HARMFUL|CROWD_CONTROL", color = { 0.92, 0.19, 0.15 } },
+    { key = "External", name = "External Defensive", filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = defensiveColors.External },
+    { key = "Defensive", name = "Major Defensive", filter = "HELPFUL|BIG_DEFENSIVE", color = defensiveColors.Defensive },
+    { key = "Important", name = "Important Buff", filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = style.HIGHLIGHT_COLOR },
+    { key = "CrowdControl", name = "Crowd Control", filter = "HARMFUL|CROWD_CONTROL", color = { 0.92, 0.19, 0.15 } },
 };
 addon.ArenaBigAuraCategories = categories;
 
@@ -41,15 +33,12 @@ local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames;
 end
 
-function addon.AnchorArenaBigAura(frame, member, stockIcon, config)
-    local points = anchorPoints[config.arenaOffensiveIconAnchor];
+function addon.PositionArenaBigAura(frame, stockIcon, config)
     local scale = ( config.arenaOffensiveIconScale or 1 ) * style.STOCK_SIZE / baseIconSize;
     frame:SetScale(scale);
     frame:ClearAllPoints();
-    frame:SetPoint(
-        points and points[1] or "CENTER",
-        points and member or stockIcon,
-        points and points[2] or "CENTER",
+    -- Offsets are in the arena frame's units, not the scaled icon's units.
+    frame:SetPoint("CENTER", stockIcon, "CENTER",
         ( config.arenaOffensiveIconOffsetX or 0 ) / scale,
         ( config.arenaOffensiveIconOffsetY or 0 ) / scale
     );
@@ -245,7 +234,7 @@ local function RefreshReplacement()
                 slot = CreateSlot(member, stock, unit, config, threshold);
                 slots[unit] = slot;
             end
-            addon.AnchorArenaBigAura(slot.root, member, stock, config);
+            addon.PositionArenaBigAura(slot.root, stock, config);
             RefreshSlotStyle(slot, config, threshold);
             SetReplacementShown(slot, true);
         elseif slot then

@@ -209,7 +209,6 @@ local function ApplyTranslations(locale)
     L["Nameplate + pulsing icon"] = "Placa + icono pulsante";
     L["Arena frames"] = "Marcos de arena";
     L["Big auras"] = "Auras grandes";
-    L["Blizzard position"] = "Posición de Blizzard";
     L["Voice announcements"] = "Anuncios de voz";
     L["Voice"] = "Voz";
     L["Female - Gemma"] = "Femenina - Gemma";

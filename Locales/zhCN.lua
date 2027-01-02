@@ -211,7 +211,6 @@ L["Nameplate + pulsing icon"] = "姓名板 + 脉冲图标";
 
 L["Arena frames"] = "竞技场框体";
 L["Big auras"] = "大光环";
-L["Blizzard position"] = "暴雪默认位置";
 L["Voice announcements"] = "语音播报";
 L["Voice"] = "语音";
 L["Female - Gemma"] = "女声 - Gemma";
