@@ -99,23 +99,33 @@ function addon.CreateImportantAuraVisual(frame, shadowTexture)
     return icon, cooldown, backdrop, shadow;
 end
 
-function addon.CreateArenaBigAuraVisual(frame)
-    local icon, cooldown = CreateAuraVisual(frame, 2.7);
+local function PreserveSubpixelEdges(texture)
+    texture:SetTexelSnappingBias(0);
+    texture:SetSnapToPixelGrid(false);
+end
 
-    -- Keep the antialiased outer edge neutral. The colored rim, icon and swipe are
-    -- inset into the opaque part of this plate, which covers any lower-priority art.
+function addon.CreateArenaBigAuraVisual(frame)
+    local icon, cooldown = CreateAuraVisual(frame, 2.95);
+
+    -- Keep the feathered outer edge neutral. The inset allows the plate's alpha
+    -- to reach one before any colored rim pixels, covering lower-priority art.
     local plate = frame:CreateTexture(nil, "BACKGROUND");
     plate:SetAllPoints(frame);
     plate:SetTexture(roundedShape);
     plate:SetVertexColor(0.07, 0.08, 0.10);
 
     local rim = frame:CreateTexture(nil, "BORDER");
-    SetInset(rim, frame, 1.1);
+    SetInset(rim, frame, 1.45);
     rim:SetTexture(roundedShape);
 
     local mask = frame:CreateMaskTexture();
     mask:SetAllPoints(icon);
     mask:SetTexture(roundedShape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE");
+    -- Let the rim and art mask sample the softened edge at fractional UI scales.
+    PreserveSubpixelEdges(plate);
+    PreserveSubpixelEdges(rim);
+    PreserveSubpixelEdges(icon);
+    PreserveSubpixelEdges(mask);
     icon:AddMaskTexture(mask);
     cooldown:SetSwipeTexture(roundedShape, 0, 0, 0, style.COOLDOWN_SWIPE_ALPHA);
     cooldown:SetDrawEdge(false);

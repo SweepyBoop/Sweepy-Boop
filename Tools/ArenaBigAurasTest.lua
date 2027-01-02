@@ -32,6 +32,8 @@ function Frame:SetVertexColor(r, g, b, a)
     self.color = {r, g, b, a or 1}
 end
 function Frame:SetTexture(asset) self.asset = asset end
+function Frame:SetSnapToPixelGrid(snap) self.pixelSnap = snap end
+function Frame:SetTexelSnappingBias(bias) self.texelBias = bias end
 function Frame:AddMaskTexture(mask) self.mask = mask end
 function Frame:SetSwipeTexture(asset, r, g, b, a)
     assert(r and g and b and a)
@@ -182,8 +184,11 @@ for _, key in ipairs({"External", "Defensive", "Important", "CrowdControl"}) do
     if key == "External" then assert(rim.color[1] == 0 and rim.color[2] == 0 and rim.color[3] == 1) end
     assert(plate.allPoints == button and plate.color[4] == 1)
     assert(plate.asset == "Interface/AddOns/SweepyBoop/Art/ArenaBigAuraRounded")
-    assert(rim.asset == plate.asset and rim.point[4] == -1.1 and rim.color[4] == 1)
+    assert(rim.asset == plate.asset and rim.point[4] == -1.45 and rim.color[4] == 1)
     assert(button.icon.mask.allPoints == button.icon and button.icon.mask.asset == plate.asset)
+    for _, texture in ipairs({plate, rim, button.icon, button.icon.mask}) do
+        assert(texture.texelBias == 0 and texture.pixelSnap == false)
+    end
     assert(button.cooldown.swipe == plate.asset and button.cooldown.usingParentLevel and button.cooldown.threshold == 3)
     assert(slot.filter == filters[key] and not slot.options.candidateFilters)
     assert(slot.options.sortMethod == AuraContainerSortMethod.AuraInstanceIDOnly)
