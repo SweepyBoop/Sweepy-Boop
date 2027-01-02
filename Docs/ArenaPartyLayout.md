@@ -18,7 +18,7 @@ Next: verify a two-pet → one-pet transition under lockdown, then check the rem
 
 **Last checked — Mac · Default · 2026-12-30 20:13 PST (UTC−08:00).** SavedVariables modified Dec 30 20:12:52 PST. Reviewed through Black Rook Hold Arena Solo Shuffle, started Dec 30 19:52:55 (`started = 1798689175`), left **20:11:56 PST** (`left = 1798690316`), 6 rounds / 24 passes. Earlier 17:41:25 segment prep only; do not count as another game. Totals before Cage of Carnage come from this test log.
 
-**Last checked — Windows · Default · 2027-01-01 16:55 PST (UTC−08:00).** SavedVariables modified 16:55:03 PST. Completed through Nokhudon Proving Grounds Solo Shuffle, started 16:35:12 (`started = 1798850112`), left 16:54:13 (`left = 1798851253`), 6 rounds / 24 passes. The 12:42:17 Cage of Carnage segment (`started = 1798836137`) remains prep only; do not count separately. Earlier December totals come from the test log.
+**Last checked — Windows · Default · 2027-01-01 20:21 PST (UTC−08:00).** Current SavedVariables (20:21:21) and backup (20:19:31) both have empty `runs` tables. No new matches available to score; retain the previous checkpoint and totals. Completed through Nokhudon Proving Grounds Solo Shuffle, started 16:35:12 (`started = 1798850112`), left 16:54:13 (`left = 1798851253`), 6 rounds / 24 passes. The 12:42:17 Cage of Carnage segment (`started = 1798836137`) remains prep only; do not count separately. Earlier December totals come from the test log.
 
 Keep a separate checkpoint per device and profile. On each review, inspect new runs and any previously partial runs that gained samples. Use `started` and arena to identify runs, not just file modification time: WoW rewrites the entire file. Update the checkpoint after review; do not recount unchanged runs.
 
