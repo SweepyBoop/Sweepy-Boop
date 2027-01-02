@@ -165,6 +165,7 @@ local defaults = {
             arenaCooldownTrackerGlowSecondary = true,
 
             arenaOffensiveIconsEnabled = false,
+            arenaOffensiveIconBorderColors = {},
             arenaOffensiveIconScale = 1,
             arenaOffensiveIconOffsetX = 0,
             arenaOffensiveIconOffsetY = 0,

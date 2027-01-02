@@ -2,14 +2,18 @@ local _, addon = ...;
 
 if not addon.PROJECT_MAINLINE then return end
 
-local Type, Version = "ArenaOffensiveIconPreview-SweepyBoop", 2;
+local Type, Version = "ArenaOffensiveIconPreview-SweepyBoop", 3;
 local AceGUI = LibStub("AceGUI-3.0");
 if ( AceGUI:GetWidgetVersion(Type) or 0 ) >= Version then return end
 
 local previewWidgets = setmetatable({}, { __mode = "k" });
 local previewHeight = 180;
-local sampleSpellID = 12472; -- Icy Veins
+local previewCategory = addon.ArenaBigAuraCategories[3]; -- Important buffs
 local sampleDuration = 10;
+
+function addon.SetArenaBigAuraPreviewCategory(category)
+    previewCategory = category;
+end
 
 function addon.CreateArenaPreviewUnitFrame(parent)
     local previewFrame = CreateFrame("Frame", nil, parent);
@@ -53,6 +57,12 @@ local function RefreshPreview(widget)
     if not widget.frame:IsVisible() or not SweepyBoop.db then return end
 
     local config = SweepyBoop.db.profile.arenaFrames;
+    if widget.category ~= previewCategory then
+        widget.category = previewCategory;
+        widget.texture:SetTexture(addon.GetSpellTexture(previewCategory.previewSpellID));
+    end
+    widget.label:SetText(( widget.labelText or addon.L["Preview"] ) .. ": " .. addon.L[previewCategory.name]);
+    widget.rim:SetVertexColor(unpack(addon.GetArenaBigAuraBorderColor(config, previewCategory)));
     addon.AnchorArenaBigAura(widget.icon, widget.member, widget.stockIcon, config);
     addon.SetArenaBigAuraDecimalThreshold(widget.cooldown, config.arenaOffensiveIconDecimalThreshold);
     widget.canvas:SetAlpha(config.arenaOffensiveIconsEnabled and 1 or 0.45);
@@ -92,11 +102,10 @@ local function Constructor()
     stockIcon:SetPoint("RIGHT", member, "LEFT", -3, 0);
 
     local icon = CreateFrame("Frame", nil, member);
-    local texture, cooldown = addon.CreateArenaBigAuraVisual(icon);
-    texture:SetTexture(addon.GetSpellTexture(sampleSpellID));
+    local texture, cooldown, rim = addon.CreateArenaBigAuraVisual(icon);
     local widget = {
         type = Type, frame = frame, canvas = canvas, member = member, stockIcon = stockIcon,
-        icon = icon, cooldown = cooldown, disabledText = disabledText,
+        icon = icon, texture = texture, cooldown = cooldown, rim = rim, label = label, disabledText = disabledText,
     };
     function widget:OnAcquire()
         self:SetFullWidth(true);
@@ -108,7 +117,10 @@ local function Constructor()
         previewWidgets[self] = nil;
         StopPreview(self);
     end
-    function widget:SetText(text) label:SetText(text) end
+    function widget:SetText(text)
+        self.labelText = text;
+        RefreshPreview(self);
+    end
     function widget:SetFontObject(font) label:SetFontObject(font) end
     function widget:SetDisabled() end
     function widget:OnWidthSet() RefreshPreview(self) end

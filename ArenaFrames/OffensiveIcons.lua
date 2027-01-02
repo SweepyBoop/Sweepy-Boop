@@ -8,7 +8,8 @@ local slots = {};
 local eventFrame;
 local generationHooked;
 local layoutPending;
-local thresholdPending;
+local stylePending;
+local roundedShape = addon.INTERFACE_SWEEPY .. "Art/ArenaBigAuraRounded";
 
 local anchorPoints = {
     LEFT = { "LEFT", "LEFT" },
@@ -18,13 +19,22 @@ local anchorPoints = {
     BOTTOM = { "TOP", "BOTTOM" },
 };
 
--- Bottom to top. Use Blizzard's filters and sort, not Lua inspection of arena auras.
+-- Bottom to top: later slots cover earlier ones at the same position. These are
+-- Blizzard's aura filters, not spell-ID lists. `!` excludes a classification so
+-- an important defensive remains a defensive and a major one wins over external.
+-- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_FrameXMLUtil/AuraUtil.lua#L270-L319
 local categories = {
-    { "External", "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", { 0.22, 0.53, 0.93, 1 } },
-    { "Defensive", "HELPFUL|BIG_DEFENSIVE", { 0.22, 0.53, 0.93, 1 } },
-    { "Important", "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", style.HIGHLIGHT_COLOR },
-    { "CrowdControl", "HARMFUL|CROWD_CONTROL", { 0.92, 0.19, 0.15, 1 } },
+    { key = "External", name = "External Defensive", previewSpellID = 102342, filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = { 0.30, 0.78, 0.67 } },
+    { key = "Defensive", name = "Major Defensive", previewSpellID = 871, filter = "HELPFUL|BIG_DEFENSIVE", color = { 0.22, 0.53, 0.93 } },
+    { key = "Important", name = "Important Buff", previewSpellID = 12472, filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = style.HIGHLIGHT_COLOR },
+    { key = "CrowdControl", name = "Crowd Control", previewSpellID = 118, filter = "HARMFUL|CROWD_CONTROL", color = { 0.92, 0.19, 0.15 } },
 };
+addon.ArenaBigAuraCategories = categories;
+
+function addon.GetArenaBigAuraBorderColor(config, category)
+    local colors = config.arenaOffensiveIconBorderColors;
+    return ( colors and colors[category.key] ) or category.color;
+end
 
 local function GetConfig()
     return SweepyBoop.db.profile.arenaFrames;
@@ -50,16 +60,16 @@ function addon.SetArenaBigAuraDecimalThreshold(cooldown, seconds)
     cooldown:SetCountdownMillisecondsThreshold(seconds or 0);
 end
 
-local function CreateAuraVisual(frame, backdropColor)
+local function SetInset(region, frame, inset)
+    region:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -inset);
+    region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset);
+end
+
+local function CreateAuraVisual(frame, inset)
     frame:SetSize(baseIconSize, baseIconSize);
 
-    local backdrop = frame:CreateTexture(nil, "BACKGROUND");
-    backdrop:SetAllPoints(frame);
-    backdrop:SetColorTexture(unpack(backdropColor));
-
     local icon = frame:CreateTexture(nil, "ARTWORK");
-    icon:SetPoint("TOPLEFT", frame, "TOPLEFT", style.ICON_INSET, -style.ICON_INSET);
-    icon:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -style.ICON_INSET, style.ICON_INSET);
+    SetInset(icon, frame, inset);
     icon:SetTexCoord(unpack(style.ICON_TEX_COORDS));
 
     local cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate");
@@ -76,12 +86,15 @@ local function CreateAuraVisual(frame, backdropColor)
             text:SetFont(font, math.floor(baseIconSize * addon.COUNTDOWN_FONT_SIZE_COEFFICIENT), flags);
         end
     end
-    return icon, cooldown, backdrop;
+    return icon, cooldown;
 end
 
 -- Shared with raid-frame Big Buffs; keep their existing shadow and edge styling.
 function addon.CreateImportantAuraVisual(frame, shadowTexture)
-    local icon, cooldown, backdrop = CreateAuraVisual(frame, style.BACKDROP_COLOR);
+    local icon, cooldown = CreateAuraVisual(frame, style.ICON_INSET);
+    local backdrop = frame:CreateTexture(nil, "BACKGROUND");
+    backdrop:SetAllPoints(frame);
+    backdrop:SetColorTexture(unpack(style.BACKDROP_COLOR));
     local shadow = frame:CreateTexture(nil, "OVERLAY", nil, 2);
     shadow:SetTexture(shadowTexture or style.SHADOW_TEXTURE);
     shadow:SetTexCoord(unpack(style.SHADOW_TEX_COORDS));
@@ -96,15 +109,31 @@ function addon.CreateImportantAuraVisual(frame, shadowTexture)
     return icon, cooldown, backdrop, shadow;
 end
 
-function addon.CreateArenaBigAuraVisual(frame, borderColor)
-    local icon, cooldown = CreateAuraVisual(frame, borderColor or style.HIGHLIGHT_COLOR);
-    -- Every layer has the same opaque bounds so only its highest-priority aura is visible.
+function addon.CreateArenaBigAuraVisual(frame)
+    local icon, cooldown = CreateAuraVisual(frame, 2.7);
+
+    -- Keep the antialiased outer edge neutral. The colored rim, icon and swipe are
+    -- inset into the opaque part of this plate, which covers any lower-priority art.
+    local plate = frame:CreateTexture(nil, "BACKGROUND");
+    plate:SetAllPoints(frame);
+    plate:SetTexture(roundedShape);
+    plate:SetVertexColor(0.07, 0.08, 0.10);
+
+    local rim = frame:CreateTexture(nil, "BORDER");
+    SetInset(rim, frame, 1.1);
+    rim:SetTexture(roundedShape);
+
+    local mask = frame:CreateMaskTexture();
+    mask:SetAllPoints(icon);
+    mask:SetTexture(roundedShape, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE");
+    icon:AddMaskTexture(mask);
+    cooldown:SetSwipeTexture(roundedShape, 0, 0, 0, style.COOLDOWN_SWIPE_ALPHA);
     cooldown:SetDrawEdge(false);
     cooldown:SetUsingParentLevel(true);
-    return icon, cooldown;
+    return icon, cooldown, rim;
 end
 
-local function CreateSlot(member, stockIcon, unit, threshold)
+local function CreateSlot(member, stockIcon, unit, config, threshold)
     local root = CreateFrame("Frame", nil, member);
     root:SetSize(baseIconSize, baseIconSize);
     root:Hide();
@@ -115,13 +144,16 @@ local function CreateSlot(member, stockIcon, unit, threshold)
     container:SetEditModePreviewEnabled(false);
 
     local baseLevel = container:GetFrameLevel();
-    local cooldowns = {};
+    local visuals = {};
     for priority, category in ipairs(categories) do
-        -- AddAuraSlot selects at most one aura. Buttons overlap exactly; the fixed levels
-        -- decide cross-category priority without querying the buttons' secret visibility.
-        -- Leave room for each button's child cooldown below the next button.
+        -- Blizzard's slot manager shows only the top match per filter. The
+        -- compositor's fixed levels choose across filters; Lua never reads secret visibility.
+        -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_AuraContainer/Blizzard_AuraContainerSlots.lua#L167-L195
         local level = baseLevel + 3 * priority;
-        container:AddAuraSlot(category[1], category[2], {
+        container:AddAuraSlot(category.key, category.filter, {
+            -- Blizzard compares instance IDs ascending; Reverse swaps the operands.
+            -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_FrameXMLUtil/AuraUtil.lua#L266-L268
+            -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua#L175-L199
             sortMethod = AuraContainerSortMethod.AuraInstanceIDOnly,
             sortDirection = AuraContainerSortDirection.Reverse,
             initializeFrame = function(button)
@@ -129,16 +161,39 @@ local function CreateSlot(member, stockIcon, unit, threshold)
                 button:SetFrameLevel(level);
                 button:SetMouseClickEnabled(false);
                 button:SetMouseMotionEnabled(false);
-                local icon, cooldown = addon.CreateArenaBigAuraVisual(button, category[3]);
+                local icon, cooldown, rim = addon.CreateArenaBigAuraVisual(button);
+                local color = addon.GetArenaBigAuraBorderColor(config, category);
+                rim:SetVertexColor(unpack(color));
                 addon.SetArenaBigAuraDecimalThreshold(cooldown, threshold);
                 button:SetIcon(icon);
                 button:SetDurationCooldown(cooldown);
-                cooldowns[priority] = cooldown;
+                visuals[priority] = { rim = rim, cooldown = cooldown, color = color };
             end,
         });
     end
     container:SetUnit(unit);
-    return { root = root, container = container, stock = stockIcon, cooldowns = cooldowns, threshold = threshold };
+    return { root = root, container = container, stock = stockIcon, visuals = visuals, threshold = threshold };
+end
+
+local function RefreshSlotStyle(slot, config, threshold)
+    local thresholdChanged = slot.threshold ~= threshold;
+    for priority, category in ipairs(categories) do
+        local visual = slot.visuals[priority];
+        local color = addon.GetArenaBigAuraBorderColor(config, category);
+        local colorChanged = visual.color ~= color;
+        if colorChanged or thresholdChanged then
+            if C_Secrets.ShouldAurasBeSecret() then
+                stylePending = true;
+                return;
+            end
+            if colorChanged then
+                visual.rim:SetVertexColor(unpack(color));
+                visual.color = color;
+            end
+            if thresholdChanged then addon.SetArenaBigAuraDecimalThreshold(visual.cooldown, threshold) end
+        end
+    end
+    slot.threshold = threshold;
 end
 
 local function SetReplacementShown(slot, shown)
@@ -167,7 +222,7 @@ local function RefreshReplacement()
         layoutPending = true;
         return;
     end
-    layoutPending, thresholdPending = false, false;
+    layoutPending, stylePending = false, false;
     local arena = CompactArenaFrame;
     local members = arena and arena.memberUnitFrames;
     local config = GetConfig();
@@ -186,20 +241,11 @@ local function RefreshReplacement()
         end
         if enabled and stock and not stock:IsForbidden() then
             if not slot then
-                slot = CreateSlot(member, stock, unit, threshold);
+                slot = CreateSlot(member, stock, unit, config, threshold);
                 slots[unit] = slot;
             end
             addon.AnchorArenaBigAura(slot.root, member, stock, config);
-            if slot.threshold ~= threshold then
-                if C_Secrets.ShouldAurasBeSecret() then
-                    thresholdPending = true;
-                else
-                    for _, cooldown in ipairs(slot.cooldowns) do
-                        addon.SetArenaBigAuraDecimalThreshold(cooldown, threshold);
-                    end
-                    slot.threshold = threshold;
-                end
-            end
+            RefreshSlotStyle(slot, config, threshold);
             SetReplacementShown(slot, true);
         elseif slot then
             SetReplacementShown(slot, false);
@@ -236,14 +282,14 @@ function SweepyBoop:SetupArenaOffensiveIcons()
                 -- container takes care of UNIT_AURA; explicitly refresh on token updates.
                 local slot = slots[unit];
                 if slot and slot.stockAlpha ~= nil then slot.container:UpdateAllAuras() end
-            elseif event ~= "PLAYER_REGEN_ENABLED" or layoutPending or thresholdPending then
+            elseif event ~= "PLAYER_REGEN_ENABLED" or layoutPending or stylePending then
                 RefreshReplacement();
             end
         end);
         HookArenaGeneration();
         addon.RegisterAuraDataProviderListener("ArenaOffensiveIcons", RefreshReplacement);
         addon.RegisterAuraRestrictionListener("ArenaOffensiveIcons", function()
-            if thresholdPending then RefreshReplacement() end
+            if stylePending then RefreshReplacement() end
         end);
     end
     RefreshReplacement();

@@ -322,6 +322,28 @@ addon.GetMainlineArenaFrameOptions = function(order)
         },
     };
 
+    local auraArgs = optionGroup.args.offensiveIcons.args;
+    auraArgs.borderColors = { order = 8, type = "header", name = "Border colors" };
+    local categories = addon.ArenaBigAuraCategories;
+    for index, category in ipairs(categories) do
+        auraArgs["border" .. category.key] = {
+            order = 9 + #categories - index, type = "color", name = category.name,
+            disabled = BigAurasDisabled, width = "relative", relWidth = 0.49,
+            get = function()
+                local config = SweepyBoop.db.profile.arenaFrames;
+                local color = addon.GetArenaBigAuraBorderColor(config, category);
+                return color[1], color[2], color[3];
+            end,
+            set = function(_, r, g, b)
+                local config = SweepyBoop.db.profile.arenaFrames;
+                local colors = config.arenaOffensiveIconBorderColors or {};
+                colors[category.key] = { r, g, b };
+                addon.SetArenaBigAuraPreviewCategory(category);
+                SetArenaFrameOption({ "arenaOffensiveIconBorderColors" }, colors);
+            end,
+        };
+    end
+
     local classInfoByFile = {};
     local classOrder = {};
     for index, classID in ipairs(addon.CLASSORDER) do
