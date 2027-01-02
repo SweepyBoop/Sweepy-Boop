@@ -165,24 +165,11 @@ local defaults = {
             arenaCooldownTrackerGlowSecondary = true,
 
             arenaOffensiveIconsEnabled = false,
-            arenaOffensiveIconSize = addon.ARENA_OFFENSIVE_ICON_STYLE.DEFAULT_DISPLAY_SIZE,
+            arenaOffensiveIconBorderColors = {},
+            arenaOffensiveIconScale = 1,
             arenaOffensiveIconOffsetX = 0,
             arenaOffensiveIconOffsetY = 0,
-
-            arenaStandaloneOffensiveIconsEnabled = false,
-            arenaStandaloneOffensiveIconMaxIcons = 2,
-            arenaStandaloneOffensiveIconShowArenaNumber = true,
-            arenaStandaloneOffensiveIconShowName = false,
-            arenaStandaloneOffensiveIconShowSpec = true,
-            arenaStandaloneOffensiveIconBorderStyle = addon.BIG_DEBUFFS_DEFAULTS.ICON_STYLE,
-            arenaStandaloneOffensiveIconSize = addon.ARENA_OFFENSIVE_ICON_STYLE.DEFAULT_DISPLAY_SIZE,
-            arenaStandaloneOffensiveIconPadding = 5,
-            arenaStandaloneOffensiveIconGroupSpacing = 20,
-            arenaStandaloneOffensiveIconGrowDirection = addon.STANDALONE_GROW_DIRECTION.CENTER,
-            arenaStandaloneOffensiveIconColumns = 3,
-            arenaStandaloneOffensiveIconGrowUpward = true,
-            arenaStandaloneOffensiveIconOffsetX = 0,
-            arenaStandaloneOffensiveIconOffsetY = 150,
+            arenaOffensiveIconDecimalThreshold = 3,
 
             arenaImportantAuraVoiceEnabled = false,
             arenaImportantAuraVoicePack = "alliance",
@@ -244,8 +231,8 @@ local defaults = {
             evokerBuffHelper = true,
             buffBar1Scale = 1,
             buffBar2Scale = 1,
-            buffBorderDefensive = { 0, 1, 0 },
-            buffBorderExternal = { 0, 0, 1 },
+            buffBorderDefensive = addon.DEFENSIVE_AURA_BORDER_COLORS.Defensive,
+            buffBorderExternal = addon.DEFENSIVE_AURA_BORDER_COLORS.External,
             buffBorderOffensive = { 1, 0, 0 },
             buffBorderOthers = { 1, 1, 0 },
             buffBar1Enabled = false,
@@ -412,7 +399,6 @@ if addon.internal then -- Set default for internal version
             if category ~= nil then dr.disabledCategories[tostring(category)] = true end
         end
     end
-    defaults.profile.arenaFrames.arenaStandaloneOffensiveIconsEnabled = false;
     defaults.profile.arenaFrames.showUnusedIcons = true;
     defaults.profile.arenaFrames.unusedIconAlpha = 1;
     defaults.profile.arenaFrames.usedIconAlpha = 0.5;
@@ -663,7 +649,6 @@ function SweepyBoop:RefreshConfig()
         self:RefreshRaidFrameIcons();
         self:RefreshRaidFrameTeammateTrinkets();
         if addon.RefreshArenaSorting then addon.RefreshArenaSorting() end
-        self:HideTestArenaStandaloneOffensiveIcons();
         self:UpdateArenaOffensiveIcons();
         self:RefreshArenaImportantAuraVoiceAnnouncements();
         self:RefreshArenaDRFixed();

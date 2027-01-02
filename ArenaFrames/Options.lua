@@ -7,13 +7,6 @@ local function SetArenaFrameOption(info, val)
     SweepyBoop:UpdateArenaOffensiveIcons();
 end
 
-local function SetArenaFrameOptionAndRefreshOffensiveIconPreview(info, val)
-    SetArenaFrameOption(info, val);
-    if addon.RefreshArenaOffensiveIconPreviewWidgets then
-        addon.RefreshArenaOffensiveIconPreviewWidgets();
-    end
-end
-
 local voiceItemType = "ArenaVoiceItem-SweepyBoop";
 if addon.PROJECT_MAINLINE then
     local AceGUI = LibStub("AceGUI-3.0");
@@ -181,6 +174,21 @@ addon.SetupInterrupts = function (profile, spellList)
 end
 
 addon.GetMainlineArenaFrameOptions = function(order)
+    local function BigAurasDisabled()
+        return not SweepyBoop.db.profile.arenaFrames.arenaOffensiveIconsEnabled;
+    end
+    local function AuraRange(order, name, min, max, step)
+        return {
+            type = "range", order = order, name = name, min = min, max = max, step = step,
+            disabled = BigAurasDisabled, width = "relative", relWidth = 0.32,
+        };
+    end
+    local decimals = AuraRange(6, "Decimal threshold", 0, 20, 0.5);
+    decimals.desc = addon.L["Show decimal countdowns below this many seconds."] .. "\n\n" .. addon.L["Set to 0 for whole seconds only."];
+    local size = AuraRange(3, "Icon size", 0.5, 3, 0.01);
+    size.isPercent = true;
+    size.desc = "100% matches Blizzard's arena icon.";
+
     local optionGroup = {
         order = order,
         type = "group",
@@ -188,257 +196,29 @@ addon.GetMainlineArenaFrameOptions = function(order)
         name = "Arena frames",
         handler = SweepyBoop,
         get = function(info) return SweepyBoop.db.profile.arenaFrames[info[#info]] end,
-        set = function(info, val)
-            SetArenaFrameOptionAndRefreshOffensiveIconPreview(info, val);
-        end,
+        set = SetArenaFrameOption,
         args = {
             offensiveIcons = {
                 order = 1,
                 type = "group",
-                name = "Important buff alerts",
+                name = "Big auras",
                 args = {
-                    arenaFramesHeader = {
-                        order = 1,
-                        type = "header",
-                        name = "Arena frames",
-                    },
                     preview = {
-                        order = 2,
-                        type = "description",
-                        width = "full",
-                        name = "Preview",
+                        order = 1, type = "description", width = "full", name = "Preview",
                         dialogControl = "ArenaOffensiveIconPreview-SweepyBoop",
                     },
                     arenaOffensiveIconsEnabled = {
-                        order = 3,
-                        type = "toggle",
-                        width = "full",
-                        name = addon.FORMAT_TEXTURE(addon.GetSpellTexture(190319)) .. " Show important buff icons on Blizzard arena frames",
-                        desc = function()
-                            return addon.L["Shows one active enemy buff that Blizzard classifies as important inside the left side of each built-in Blizzard arena frame. Blizzard decides which important buff takes priority."] .. "\n\n" .. addon.L["These icons attach to the left side inside Blizzard arena frames only. They hide if Blizzard arena frames are hidden by another arena-frame addon."];
-                        end,
-                        set = SetArenaFrameOptionAndRefreshOffensiveIconPreview,
+                        order = 2, type = "toggle", width = "full", name = "Enabled",
+                        desc = "Replaces Blizzard's arena CC icon with one aura per opponent: crowd control, then important buffs, major defensives, and external defensives.",
                     },
-                    arenaOffensiveIconSize = {
-                        order = 4,
-                        type = "range",
-                        width = 0.8,
-                        min = 24,
-                        max = 96,
-                        step = 1,
-                        name = "Icon size",
-                        set = SetArenaFrameOptionAndRefreshOffensiveIconPreview,
-                        hidden = function()
-                            return ( not SweepyBoop.db.profile.arenaFrames.arenaOffensiveIconsEnabled );
-                        end,
-                    },
-                    arenaOffensiveIconOffsetX = {
-                        order = 5,
-                        type = "range",
-                        width = 0.8,
-                        min = -200,
-                        max = 200,
-                        step = 1,
-                        name = "X offset",
-                        set = SetArenaFrameOptionAndRefreshOffensiveIconPreview,
-                        hidden = function()
-                            return ( not SweepyBoop.db.profile.arenaFrames.arenaOffensiveIconsEnabled );
-                        end,
-                    },
-                    arenaOffensiveIconOffsetY = {
-                        order = 6,
-                        type = "range",
-                        width = 0.8,
-                        min = -150,
-                        max = 150,
-                        step = 1,
-                        name = "Y offset",
-                        set = SetArenaFrameOptionAndRefreshOffensiveIconPreview,
-                        hidden = function()
-                            return ( not SweepyBoop.db.profile.arenaFrames.arenaOffensiveIconsEnabled );
-                        end,
-                    },
-                    standaloneHeader = {
-                        order = 10,
-                        type = "header",
-                        name = "Standalone",
-                    },
-                    arenaStandaloneOffensiveIconsEnabled = {
-                        order = 11,
-                        type = "toggle",
-                        width = "relative",
-                        relWidth = 0.22,
-                        name = "Enabled",
-                        desc = "Shows up to the configured number of important buffs for each arena opponent in three fixed enemy groups.",
-                        set = SetArenaFrameOption,
-                    },
-                    testStandalone = {
-                        order = 11.2,
-                        type = "execute",
-                        width = "relative",
-                        relWidth = 0.25,
-                        name = "Test",
-                        func = "TestArenaStandaloneOffensiveIcons",
-                    },
-                    hideStandaloneTest = {
-                        order = 11.3,
-                        type = "execute",
-                        width = "relative",
-                        relWidth = 0.25,
-                        name = "Hide",
-                        func = "HideTestArenaStandaloneOffensiveIcons",
-                    },
-                    arenaStandaloneOffensiveIconMaxIcons = {
-                        order = 12.2,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.24,
-                        min = 1,
-                        max = 6,
-                        step = 1,
-                        name = "Max icons / enemy",
-                        desc = "Maximum number of important buff icons to show for each arena opponent.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconColumns = {
-                        order = 12.3,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.24,
-                        min = 1,
-                        max = 6,
-                        step = 1,
-                        name = "Columns",
-                        desc = "Maximum icons per row within each enemy group. Values above Max icons per enemy have no additional effect.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconGrowDirection = {
-                        order = 12,
-                        type = "select",
-                        width = "relative",
-                        relWidth = 0.27,
-                        name = "Grow direction",
-                        desc = "Direction icons grow within each enemy group.",
-                        values = {
-                            [addon.STANDALONE_GROW_DIRECTION.CENTER] = "Center",
-                            [addon.STANDALONE_GROW_DIRECTION.LEFT] = "Left",
-                            [addon.STANDALONE_GROW_DIRECTION.RIGHT] = "Right",
-                        },
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconGrowUpward = {
-                        order = 12.1,
-                        type = "toggle",
-                        width = "relative",
-                        relWidth = 0.24,
-                        name = "Grow upward",
-                        desc = "Wrap additional rows upward instead of downward within each enemy group.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconShowArenaNumber = {
-                        order = 13,
-                        type = "toggle",
-                        width = "relative",
-                        relWidth = 0.33,
-                        name = "Show arena number",
-                        desc = "Show the arena enemy number in the group label.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconShowName = {
-                        order = 13.2,
-                        type = "toggle",
-                        width = "relative",
-                        relWidth = 0.33,
-                        name = "Show name",
-                        desc = "Show the arena enemy name in the group label.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconShowSpec = {
-                        order = 13.1,
-                        type = "toggle",
-                        width = "relative",
-                        relWidth = 0.33,
-                        name = "Show spec",
-                        desc = "Show the arena enemy specialization in the group label.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconBorderStyle = {
-                        order = 11.1,
-                        type = "select",
-                        width = "relative",
-                        relWidth = 0.25,
-                        name = "Border style",
-                        values = {
-                            [addon.BIG_DEBUFFS_ICON_STYLE_ID.DEBUFF_BORDER] = "Plain",
-                            [addon.BIG_DEBUFFS_ICON_STYLE_ID.HIGHLIGHT] = "Highlight",
-                        },
-                        sorting = {
-                            addon.BIG_DEBUFFS_ICON_STYLE_ID.DEBUFF_BORDER,
-                            addon.BIG_DEBUFFS_ICON_STYLE_ID.HIGHLIGHT,
-                        },
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconSize = {
-                        order = 14,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.33,
-                        min = 16,
-                        max = 100,
-                        step = 1,
-                        name = "Icon size",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconPadding = {
-                        order = 14.1,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.33,
-                        min = 0,
-                        max = 10,
-                        step = 1,
-                        name = "Icon spacing",
-                        desc = "Space between icons within each enemy group.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconGroupSpacing = {
-                        order = 14.2,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.33,
-                        min = 0,
-                        max = 100,
-                        step = 1,
-                        name = "Group spacing",
-                        desc = "Space between arena enemy groups.",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconOffsetX = {
-                        order = 15,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.45,
-                        min = -2500,
-                        max = 2500,
-                        bigStep = 5,
-                        name = "X offset",
-                        set = SetArenaFrameOption,
-                    },
-                    arenaStandaloneOffensiveIconOffsetY = {
-                        order = 15.1,
-                        type = "range",
-                        width = "relative",
-                        relWidth = 0.45,
-                        min = -1500,
-                        max = 1500,
-                        bigStep = 3,
-                        name = "Y offset",
-                        set = SetArenaFrameOption,
-                    },
+                    arenaOffensiveIconScale = size,
+                    arenaOffensiveIconOffsetX = AuraRange(4, "X offset", -200, 200, 1),
+                    arenaOffensiveIconOffsetY = AuraRange(5, "Y offset", -150, 150, 1),
+                    arenaOffensiveIconDecimalThreshold = decimals,
                 },
             },
             drFixed = {
-                order = 3,
+                order = 2,
                 type = "group",
                 childGroups = "tab",
                 name = addon.L["Diminishing returns"],
@@ -448,7 +228,7 @@ addon.GetMainlineArenaFrameOptions = function(order)
                 },
             },
             voiceAnnouncements = {
-                order = 2,
+                order = 3,
                 type = "group",
                 name = "Voice announcements",
                 get = GetArenaImportantAuraVoiceOption,
@@ -532,6 +312,28 @@ addon.GetMainlineArenaFrameOptions = function(order)
             },
         },
     };
+
+    local auraArgs = optionGroup.args.offensiveIcons.args;
+    auraArgs.borderColors = { order = 8, type = "header", name = "Border colors" };
+    local categories = addon.ArenaBigAuraCategories;
+    for index, category in ipairs(categories) do
+        auraArgs["border" .. category.key] = {
+            order = 9 + #categories - index, type = "color", name = category.name,
+            disabled = BigAurasDisabled, width = "relative", relWidth = 0.49,
+            get = function()
+                local config = SweepyBoop.db.profile.arenaFrames;
+                local color = addon.GetArenaBigAuraBorderColor(config, category);
+                return color[1], color[2], color[3];
+            end,
+            set = function(_, r, g, b)
+                local config = SweepyBoop.db.profile.arenaFrames;
+                local colors = config.arenaOffensiveIconBorderColors or {};
+                colors[category.key] = { r, g, b };
+                addon.SetArenaBigAuraPreviewCategory(category);
+                SetArenaFrameOption({ "arenaOffensiveIconBorderColors" }, colors);
+            end,
+        };
+    end
 
     local classInfoByFile = {};
     local classOrder = {};

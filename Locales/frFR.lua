@@ -210,7 +210,7 @@ L["Nameplate + icon"] = "Barre d'info + icône";
 L["Nameplate + pulsing icon"] = "Barre d'info + icône pulsante";
 
 L["Arena frames"] = "Cadres d'arène";
-L["Important buff alerts"] = "Alertes d'améliorations importantes";
+L["Big auras"] = "Grandes auras";
 L["Voice announcements"] = "Annonces vocales";
 L["Voice"] = "Voix";
 L["Female - Gemma"] = "Féminine - Gemma";

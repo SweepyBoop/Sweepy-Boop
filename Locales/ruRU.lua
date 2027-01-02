@@ -210,7 +210,7 @@ L["Nameplate + icon"] = "Индикатор + значок";
 L["Nameplate + pulsing icon"] = "Индикатор + пульсирующий значок";
 
 L["Arena frames"] = "Рамки арены";
-L["Important buff alerts"] = "Оповещения о важных эффектах";
+L["Big auras"] = "Крупные ауры";
 L["Voice announcements"] = "Голосовые оповещения";
 L["Voice"] = "Голос";
 L["Female - Gemma"] = "Женский - Gemma";

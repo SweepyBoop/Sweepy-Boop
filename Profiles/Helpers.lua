@@ -22,50 +22,25 @@ function addon.RemoveObsoleteProfileSettings(profile)
     end
 
     local arenaFrames = rawget(profile, "arenaFrames");
-    if type(arenaFrames) ~= "table" then return end
+    if type(arenaFrames) == "table" then
+        -- Preserve custom sizes from pixel-based Big auras profiles on load and import.
+        local pixelSize = rawget(arenaFrames, "arenaOffensiveIconSize");
+        if type(pixelSize) == "number" and pixelSize > 0 and rawget(arenaFrames, "arenaOffensiveIconScale") == nil then
+            arenaFrames.arenaOffensiveIconScale = pixelSize / addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
+        end
+        arenaFrames.arenaOffensiveIconSize = nil;
+        arenaFrames.arenaOffensiveIconAnchor = nil; -- X/Y offsets now always use the stock icon's position.
+        -- Aura and stealth share one slot, so discard any saved separate layout.
+        arenaFrames.arenaStealthIndicatorOffsetX = nil;
+        arenaFrames.arenaStealthIndicatorOffsetY = nil;
+        arenaFrames.arenaStealthIndicatorScale = nil;
 
-    local oldIdentifier = rawget(
-        arenaFrames,
-        "arenaStandaloneOffensiveIconIdentifier"
-    );
-    if oldIdentifier ~= nil then
-        local hasNewLabelSetting = rawget(
-            arenaFrames,
-            "arenaStandaloneOffensiveIconShowArenaNumber"
-        ) ~= nil or rawget(
-            arenaFrames,
-            "arenaStandaloneOffensiveIconShowName"
-        ) ~= nil or rawget(
-            arenaFrames,
-            "arenaStandaloneOffensiveIconShowSpec"
-        ) ~= nil;
-        if not hasNewLabelSetting then
-            if oldIdentifier == "none" then
-                arenaFrames.arenaStandaloneOffensiveIconShowArenaNumber = false;
-                arenaFrames.arenaStandaloneOffensiveIconShowName = false;
-                arenaFrames.arenaStandaloneOffensiveIconShowSpec = false;
-            elseif oldIdentifier == "name" then
-                arenaFrames.arenaStandaloneOffensiveIconShowArenaNumber = false;
-                arenaFrames.arenaStandaloneOffensiveIconShowName = true;
-                arenaFrames.arenaStandaloneOffensiveIconShowSpec = false;
-            elseif oldIdentifier == "arenaNumber" then
-                arenaFrames.arenaStandaloneOffensiveIconShowArenaNumber = true;
-                arenaFrames.arenaStandaloneOffensiveIconShowName = false;
-                arenaFrames.arenaStandaloneOffensiveIconShowSpec = false;
+        -- Big auras replaces the standalone enemy aura groups (not standalone cooldown bars).
+        for key in pairs(arenaFrames) do
+            if type(key) == "string" and key:match("^arenaStandaloneOffensiveIcon") then
+                arenaFrames[key] = nil;
             end
         end
-        arenaFrames.arenaStandaloneOffensiveIconIdentifier = nil;
-    end
-
-    local oldPadding = rawget(
-        arenaFrames,
-        "arenaStandaloneOffensiveIconPadding"
-    );
-    if oldPadding ~= nil and rawget(
-        arenaFrames,
-        "arenaStandaloneOffensiveIconGroupSpacing"
-    ) == nil then
-        arenaFrames.arenaStandaloneOffensiveIconGroupSpacing = oldPadding;
     end
 end
 

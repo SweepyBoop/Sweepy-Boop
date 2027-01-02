@@ -210,7 +210,7 @@ L["Nameplate + icon"] = "Namensplakette + Symbol";
 L["Nameplate + pulsing icon"] = "Namensplakette + pulsierendes Symbol";
 
 L["Arena frames"] = "Arenafenster";
-L["Important buff alerts"] = "Warnungen für wichtige Buffs";
+L["Big auras"] = "Große Auren";
 L["Voice announcements"] = "Sprachansagen";
 L["Voice"] = "Stimme";
 L["Female - Gemma"] = "Weiblich - Gemma";

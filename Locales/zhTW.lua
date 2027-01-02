@@ -210,7 +210,7 @@ L["Nameplate + icon"] = "名條 + 圖示";
 L["Nameplate + pulsing icon"] = "名條 + 脈衝圖示";
 
 L["Arena frames"] = "競技場框架";
-L["Important buff alerts"] = "重要增益提醒";
+L["Big auras"] = "大型光環";
 L["Voice announcements"] = "語音播報";
 L["Voice"] = "語音";
 L["Female - Gemma"] = "女聲 - Gemma";
