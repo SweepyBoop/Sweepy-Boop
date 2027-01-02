@@ -196,18 +196,40 @@ local function RefreshSlotStyle(slot, config, threshold)
     slot.threshold = threshold;
 end
 
-local function SetReplacementShown(slot, shown)
+local function SetStockStealthIcon(slot, icon)
+    if slot.stealthIcon == icon then return end
+    if slot.stealthIcon and not slot.stealthIcon:IsForbidden() then
+        slot.stealthIcon:SetAlpha(slot.stealthIconAlpha);
+    end
+    slot.stealthIcon, slot.stealthIconAlpha = nil, nil;
+
+    -- StealthIcon ignores parent alpha. Mute just this texture so the stock
+    -- stealthed frame can still show the opponent's name, role and health bar.
+    -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_UnitFrame/Mainline/CompactArenaFrame.xml#L125-L164
+    if icon and not icon:IsForbidden() then
+        local alpha = icon:GetAlpha();
+        if not addon.IsSecretValue(alpha) then
+            slot.stealthIcon, slot.stealthIconAlpha = icon, alpha;
+            icon:SetAlpha(0);
+        end
+    end
+end
+
+local function SetReplacementShown(slot, shown, stealthIcon)
     if shown then
-        if slot.stockAlpha ~= nil then return end
-        local alpha, mouseMotion = slot.stock:GetAlpha(), slot.stock:IsMouseMotionEnabled();
-        if addon.IsSecretValue(alpha) or addon.IsSecretValue(mouseMotion) then return end
-        -- Leave the stock LoC updates and cast-bar anchor alone. Mute only the visual and
-        -- prevent an invisible tooltip hit target, then restore both on disable.
-        slot.stockAlpha, slot.stockMouseMotion = alpha, mouseMotion;
-        slot.stock:SetAlpha(0);
-        slot.stock:SetMouseMotionEnabled(false);
-        slot.root:Show();
+        if slot.stockAlpha == nil then
+            local alpha, mouseMotion = slot.stock:GetAlpha(), slot.stock:IsMouseMotionEnabled();
+            if addon.IsSecretValue(alpha) or addon.IsSecretValue(mouseMotion) then return end
+            -- Leave the stock LoC updates and cast-bar anchor alone. Mute only the visual and
+            -- prevent an invisible tooltip hit target, then restore both on disable.
+            slot.stockAlpha, slot.stockMouseMotion = alpha, mouseMotion;
+            slot.stock:SetAlpha(0);
+            slot.stock:SetMouseMotionEnabled(false);
+            slot.root:Show();
+        end
+        SetStockStealthIcon(slot, stealthIcon);
     else
+        SetStockStealthIcon(slot, nil);
         slot.root:Hide();
         if slot.stockAlpha ~= nil then
             slot.stock:SetAlpha(slot.stockAlpha);
@@ -225,6 +247,7 @@ local function RefreshReplacement()
     layoutPending, stylePending = false, false;
     local arena = CompactArenaFrame;
     local members = arena and arena.memberUnitFrames;
+    local stealthedMembers = arena and arena.stealthedUnitFrames;
     local config = GetConfig();
     local enabled = config.arenaOffensiveIconsEnabled and addon.IsUsingRealAuraData();
     local threshold = config.arenaOffensiveIconDecimalThreshold or 0;
@@ -246,7 +269,8 @@ local function RefreshReplacement()
             end
             addon.PositionArenaBigAura(slot.root, stock, config);
             RefreshSlotStyle(slot, config, threshold);
-            SetReplacementShown(slot, true);
+            local stealthedMember = stealthedMembers and stealthedMembers[index];
+            SetReplacementShown(slot, true, stealthedMember and stealthedMember.StealthIcon);
         elseif slot then
             SetReplacementShown(slot, false);
         end

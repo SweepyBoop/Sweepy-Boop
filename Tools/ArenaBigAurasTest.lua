@@ -141,6 +141,7 @@ assert(raidBorder.asset == "RaidShadow" and raidBorder.width == 48)
 local function makeRoster()
     local arena = CreateFrame("Frame", nil, UIParent)
     arena.memberUnitFrames = {}
+    arena.stealthedUnitFrames = {}
     for i = 1, 3 do
         local member = CreateFrame("Frame", nil, arena)
         member.DebuffFrame = CreateFrame("Frame", nil, member)
@@ -149,6 +150,16 @@ local function makeRoster()
         member.CastingBarFrame = CreateFrame("Frame", nil, member)
         member.CastingBarFrame:SetPoint("TOPRIGHT", member.DebuffFrame, "LEFT", -5, -5)
         arena.memberUnitFrames[i] = member
+        if i < 3 then -- An absent stealth frame must not prevent the aura replacement.
+            local stealthedMember = CreateFrame("Frame", nil, arena)
+            stealthedMember.alpha = 0.55
+            stealthedMember:Hide()
+            stealthedMember.StealthIcon = stealthedMember:CreateTexture(nil, "ARTWORK")
+            stealthedMember.StealthIcon.alpha = 0.8
+            stealthedMember.NameText = stealthedMember:CreateFontString(nil, "OVERLAY")
+            stealthedMember.BarTexture = stealthedMember:CreateTexture(nil, "BORDER")
+            arena.stealthedUnitFrames[i] = stealthedMember
+        end
     end
     CompactArenaFrame = arena
     return arena
@@ -160,8 +171,11 @@ event("ADDON_LOADED")
 assert(not eventFrame.events.ADDON_LOADED and #containers == 3)
 local firstMember = arena.memberUnitFrames[1]
 local stock = firstMember.DebuffFrame
+local stealthedMember = arena.stealthedUnitFrames[1]
+local stealthIcon = stealthedMember.StealthIcon
 local container, root = containers[1], containers[1].parent
 assert(stock.alpha == 0 and not stock.motion and stock.shown)
+assert(stealthIcon.alpha == 0 and not stealthedMember.shown)
 assert(firstMember.CastingBarFrame.point[2] == stock)
 assert(root.parent == firstMember and root.point[2] == stock)
 assert(root.point[1] == "CENTER" and root.point[3] == "CENTER" and root.point[4] == 0 and root.point[5] == 0)
@@ -196,7 +210,14 @@ for _, key in ipairs({"External", "Defensive", "Important", "CrowdControl"}) do
     previousLevel = button.cooldown.level
 end
 local cc = container.slots.CrowdControl.button.cooldown
-firstMember:Hide(); assert(not root:IsVisible()); firstMember:Show(); assert(root:IsVisible())
+firstMember:Hide()
+stealthedMember:Show()
+assert(not root:IsVisible())
+assert(stealthedMember:IsVisible() and stealthedMember.alpha == 0.55 and stealthIcon.alpha == 0)
+assert(stealthedMember.NameText:IsVisible() and stealthedMember.BarTexture:IsVisible())
+stealthedMember:Hide()
+firstMember:Show()
+assert(root:IsVisible())
 locked, secret = true, true
 config.arenaOffensiveIconScale = 1.5
 config.arenaOffensiveIconOffsetX, config.arenaOffensiveIconOffsetY = 10, -12
@@ -259,16 +280,20 @@ assert(defensiveRim.color == defensiveBefore and #containers == 3, "restyle only
 widget:OnRelease(); assert(widget.cooldown.remaining == nil)
 
 realProvider = false; providerListener(); assert(stock.alpha == 0.7 and stock.motion and not root.shown)
+assert(stealthIcon.alpha == 0.8)
 realProvider = true; providerListener(); assert(stock.alpha == 0 and not stock.motion and root.shown)
+assert(stealthIcon.alpha == 0)
 locked = true
 options.set({"arenaOffensiveIconsEnabled"}, false)
-assert(stock.alpha == 0 and root.shown)
+assert(stock.alpha == 0 and root.shown and stealthIcon.alpha == 0)
 locked = false; event("PLAYER_REGEN_ENABLED"); assert(stock.alpha == 0.7 and stock.motion and not root.shown)
+assert(stealthIcon.alpha == 0.8)
 assert(tabs.offensiveIcons.args.arenaOffensiveIconScale.disabled())
 options.set({"arenaOffensiveIconsEnabled"}, true)
 local newArena = CompactArenaFrame_Generate()
 assert(#containers == 6 and newArena.memberUnitFrames[1].DebuffFrame.alpha == 0)
-assert(stock.alpha == 0.7 and stock.motion and not root.shown)
+assert(newArena.stealthedUnitFrames[1].StealthIcon.alpha == 0)
+assert(stock.alpha == 0.7 and stock.motion and not root.shown and stealthIcon.alpha == 0.8)
 
 local loaded = { arenaFrames = { arenaStandaloneOffensiveIconsEnabled = true, arenaStandaloneOffensiveIconMaxIcons = 2,
     standaloneBars = {}, arenaOffensiveIconOffsetX = 12, arenaOffensiveIconSize = 55,
