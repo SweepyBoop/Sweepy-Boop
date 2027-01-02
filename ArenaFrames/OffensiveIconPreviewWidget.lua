@@ -87,7 +87,7 @@ local function Constructor()
     local member = addon.CreateArenaPreviewUnitFrame(canvas);
     member:SetPoint("CENTER", canvas, "CENTER", 10, 0);
     local stockIcon = CreateFrame("Frame", nil, member);
-    local stockSize = addon.ARENA_OFFENSIVE_ICON_STYLE.DEFAULT_DISPLAY_SIZE;
+    local stockSize = addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
     stockIcon:SetSize(stockSize, stockSize);
     stockIcon:SetPoint("RIGHT", member, "LEFT", -3, 0);
 

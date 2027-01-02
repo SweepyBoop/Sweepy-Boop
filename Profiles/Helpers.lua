@@ -23,6 +23,13 @@ function addon.RemoveObsoleteProfileSettings(profile)
 
     local arenaFrames = rawget(profile, "arenaFrames");
     if type(arenaFrames) == "table" then
+        -- Preserve custom sizes from pixel-based Big auras profiles on load and import.
+        local pixelSize = rawget(arenaFrames, "arenaOffensiveIconSize");
+        if type(pixelSize) == "number" and pixelSize > 0 and rawget(arenaFrames, "arenaOffensiveIconScale") == nil then
+            arenaFrames.arenaOffensiveIconScale = pixelSize / addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
+        end
+        arenaFrames.arenaOffensiveIconSize = nil;
+
         -- Big auras replaces the standalone enemy aura groups (not standalone cooldown bars).
         for key in pairs(arenaFrames) do
             if type(key) == "string" and key:match("^arenaStandaloneOffensiveIcon") then

@@ -212,6 +212,7 @@ L["Nameplate + pulsing icon"] = "Nameplate + pulsing icon";
 L["Arena frames"] = "Arena frames";
 L["Big auras"] = "Big auras";
 L["Blizzard position"] = "Blizzard position";
+L["100% matches Blizzard's arena icon."] = "100% matches Blizzard's arena icon.";
 L["Replaces Blizzard's arena CC icon with one aura per opponent: crowd control, then important buffs, major defensives, and external defensives."] = "Replaces Blizzard's arena CC icon with one aura per opponent: crowd control, then important buffs, major defensives, and external defensives.";
 L["Voice announcements"] = "Voice announcements";
 L["Voice"] = "Voice";

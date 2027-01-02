@@ -405,7 +405,7 @@ addon.INTERFACE_SWEEPY = "interface/addons/SweepyBoop/";
 -- All dimensions are base-space values. Scale only the owning icon frame.
 addon.ARENA_OFFENSIVE_ICON_STYLE = {
     BASE_SIZE = addon.DEFAULT_ICON_SIZE,
-    DEFAULT_DISPLAY_SIZE = 34, -- Stock ArenaUnitFrameDebuffTemplate is 34 x 34.
+    STOCK_SIZE = 34, -- Stock ArenaUnitFrameDebuffTemplate is 34 x 34.
     ICON_INSET = 1,
     ICON_TEX_COORDS = { 0.08, 0.92, 0.08, 0.92 },
     BACKDROP_COLOR = { 0, 0, 0, 1 },

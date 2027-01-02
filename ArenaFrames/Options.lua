@@ -185,6 +185,9 @@ addon.GetMainlineArenaFrameOptions = function(order)
     end
     local decimals = AuraRange(4, "Decimal threshold", 0, 20, 0.5);
     decimals.desc = addon.L["Show decimal countdowns below this many seconds."] .. "\n\n" .. addon.L["Set to 0 for whole seconds only."];
+    local size = AuraRange(5, "Icon size", 0.5, 3, 0.01);
+    size.isPercent = true;
+    size.desc = "100% matches Blizzard's arena icon.";
 
     local optionGroup = {
         order = order,
@@ -218,7 +221,7 @@ addon.GetMainlineArenaFrameOptions = function(order)
                         sorting = { "STOCK", "LEFT", "CENTER", "RIGHT", "TOP", "BOTTOM" },
                     },
                     arenaOffensiveIconDecimalThreshold = decimals,
-                    arenaOffensiveIconSize = AuraRange(5, "Icon size", 24, 96, 1),
+                    arenaOffensiveIconScale = size,
                     arenaOffensiveIconOffsetX = AuraRange(6, "X offset", -200, 200, 1),
                     arenaOffensiveIconOffsetY = AuraRange(7, "Y offset", -150, 150, 1),
                 },

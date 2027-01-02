@@ -32,7 +32,7 @@ end
 
 function addon.AnchorArenaBigAura(frame, member, stockIcon, config)
     local points = anchorPoints[config.arenaOffensiveIconAnchor];
-    local scale = ( config.arenaOffensiveIconSize or style.DEFAULT_DISPLAY_SIZE ) / baseIconSize;
+    local scale = ( config.arenaOffensiveIconScale or 1 ) * style.STOCK_SIZE / baseIconSize;
     frame:SetScale(scale);
     frame:ClearAllPoints();
     frame:SetPoint(

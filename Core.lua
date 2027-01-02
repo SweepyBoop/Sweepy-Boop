@@ -165,7 +165,7 @@ local defaults = {
             arenaCooldownTrackerGlowSecondary = true,
 
             arenaOffensiveIconsEnabled = false,
-            arenaOffensiveIconSize = addon.ARENA_OFFENSIVE_ICON_STYLE.DEFAULT_DISPLAY_SIZE,
+            arenaOffensiveIconScale = 1,
             arenaOffensiveIconOffsetX = 0,
             arenaOffensiveIconOffsetY = 0,
             arenaOffensiveIconAnchor = "STOCK",

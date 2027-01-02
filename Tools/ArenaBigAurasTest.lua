@@ -91,7 +91,7 @@ local aceGUI = {
 function LibStub() return aceGUI end
 local addon = {
     PROJECT_MAINLINE = true, MAX_ARENA_SIZE = 3, COUNTDOWN_FONT_SIZE_COEFFICIENT = 0.375,
-    ARENA_OFFENSIVE_ICON_STYLE = { BASE_SIZE = 36, DEFAULT_DISPLAY_SIZE = 34, ICON_INSET = 1,
+    ARENA_OFFENSIVE_ICON_STYLE = { BASE_SIZE = 36, STOCK_SIZE = 34, ICON_INSET = 1,
         ICON_TEX_COORDS = { 0, 1, 0, 1 }, HIGHLIGHT_COLOR = { 1, 0.8, 0, 1 }, COOLDOWN_SWIPE_ALPHA = 0.55 },
     IsUsingRealAuraData = function() return realProvider end, IsSecretValue = function() return false end,
     RegisterAuraDataProviderListener = function(_, fn) providerListener = fn end,
@@ -163,7 +163,7 @@ end
 local cc = container.slots.CrowdControl.button.cooldown
 firstMember:Hide(); assert(not root:IsVisible()); firstMember:Show(); assert(root:IsVisible())
 locked, secret = true, true
-config.arenaOffensiveIconAnchor, config.arenaOffensiveIconSize = "RIGHT", 72
+config.arenaOffensiveIconAnchor, config.arenaOffensiveIconScale = "RIGHT", 1.5
 config.arenaOffensiveIconOffsetX, config.arenaOffensiveIconOffsetY = 10, -12
 config.arenaOffensiveIconDecimalThreshold = 6
 SweepyBoop:UpdateArenaOffensiveIcons()
@@ -173,17 +173,21 @@ assert(container.refreshes == 1 and containers[2].refreshes == 0)
 locked = false
 event("PLAYER_REGEN_ENABLED")
 assert(root.point[1] == "RIGHT" and root.point[2] == firstMember and root.point[3] == "RIGHT")
-assert(root.scale == 2 and root.point[4] == 5 and root.point[5] == -6 and cc.threshold == 3)
+assert(math.abs(root.width * root.scale - 51) < 0.001)
+assert(math.abs(root.point[4] * root.scale - 10) < 0.001)
+assert(math.abs(root.point[5] * root.scale + 12) < 0.001 and cc.threshold == 3)
 secret = false; restrictionListener(); assert(cc.threshold == 6)
 
 local options = addon.GetMainlineArenaFrameOptions(5)
 local tabs = options.args
 assert(tabs.offensiveIcons.name == "Big auras" and tabs.offensiveIcons.order == 1)
 assert(tabs.drFixed.order == 2 and tabs.voiceAnnouncements.order == 3)
+assert(tabs.offensiveIcons.args.arenaOffensiveIconScale.isPercent)
 for key in pairs(tabs.offensiveIcons.args) do assert(not key:lower():find("standalone")) end
 local widget = constructors[tabs.offensiveIcons.args.preview.dialogControl]()
 widget.frame:Show(); widget:OnAcquire()
-assert(widget.icon.point[2] == widget.member and widget.icon.point[4] == 5)
+assert(widget.icon.point[2] == widget.member and widget.icon.scale == root.scale)
+assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
 assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 2.5)
 options.set({"arenaOffensiveIconDecimalThreshold"}, 0)
 assert(widget.cooldown.threshold == 0 and cc.threshold == 0)
@@ -191,7 +195,7 @@ options.set({"arenaOffensiveIconAnchor"}, "STOCK")
 assert(widget.icon.point[2] == widget.stockIcon and root.point[2] == stock)
 options.set({"arenaOffensiveIconOffsetX"}, 0)
 options.set({"arenaOffensiveIconOffsetY"}, 0)
-options.set({"arenaOffensiveIconSize"}, 34)
+options.set({"arenaOffensiveIconScale"}, 1)
 assert(widget.icon.point[1] == "CENTER" and widget.icon.point[3] == "CENTER")
 assert(widget.icon.point[4] == 0 and widget.icon.point[5] == 0)
 assert(math.abs(widget.icon.width * widget.icon.scale - widget.stockIcon.width) < 0.001)
@@ -203,17 +207,23 @@ locked = true
 options.set({"arenaOffensiveIconsEnabled"}, false)
 assert(stock.alpha == 0 and root.shown)
 locked = false; event("PLAYER_REGEN_ENABLED"); assert(stock.alpha == 0.7 and stock.motion and not root.shown)
-assert(tabs.offensiveIcons.args.arenaOffensiveIconSize.disabled())
+assert(tabs.offensiveIcons.args.arenaOffensiveIconScale.disabled())
 options.set({"arenaOffensiveIconsEnabled"}, true)
 local newArena = CompactArenaFrame_Generate()
 assert(#containers == 6 and newArena.memberUnitFrames[1].DebuffFrame.alpha == 0)
 assert(stock.alpha == 0.7 and stock.motion and not root.shown)
 
 local loaded = { arenaFrames = { arenaStandaloneOffensiveIconsEnabled = true, arenaStandaloneOffensiveIconMaxIcons = 2,
-    standaloneBars = {}, arenaOffensiveIconOffsetX = 12, arenaImportantAuraVoiceEnabled = true } }
+    standaloneBars = {}, arenaOffensiveIconOffsetX = 12, arenaOffensiveIconSize = 55,
+    arenaImportantAuraVoiceEnabled = true } }
 addon.RemoveObsoleteProfileSettings(loaded)
 assert(loaded.arenaFrames.arenaStandaloneOffensiveIconsEnabled == nil)
 assert(loaded.arenaFrames.arenaStandaloneOffensiveIconMaxIcons == nil)
 assert(loaded.arenaFrames.standaloneBars and loaded.arenaFrames.arenaOffensiveIconOffsetX == 12)
 assert(loaded.arenaFrames.arenaImportantAuraVoiceEnabled)
+assert(loaded.arenaFrames.arenaOffensiveIconSize == nil)
+assert(math.abs(loaded.arenaFrames.arenaOffensiveIconScale * 34 - 55) < 0.001)
+local mixed = { arenaFrames = { arenaOffensiveIconSize = 55, arenaOffensiveIconScale = 1 } }
+addon.RemoveObsoleteProfileSettings(mixed)
+assert(mixed.arenaFrames.arenaOffensiveIconSize == nil and mixed.arenaFrames.arenaOffensiveIconScale == 1)
 print("Arena Big auras mocks passed")
