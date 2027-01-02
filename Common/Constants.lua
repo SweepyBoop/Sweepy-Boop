@@ -402,6 +402,12 @@ addon.CHARGE_TEXTURE_SIZE = 16;
 
 addon.INTERFACE_SWEEPY = "interface/addons/SweepyBoop/";
 
+-- Shared defaults for arena Big auras and raid-frame Big Buffs. Profile overrides stay separate.
+addon.DEFENSIVE_AURA_BORDER_COLORS = {
+    Defensive = { 0, 1, 0 },
+    External = { 0, 0, 1 },
+};
+
 -- All dimensions are base-space values. Scale only the owning icon frame.
 addon.ARENA_OFFENSIVE_ICON_STYLE = {
     BASE_SIZE = addon.DEFAULT_ICON_SIZE,

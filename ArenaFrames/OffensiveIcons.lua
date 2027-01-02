@@ -23,9 +23,10 @@ local anchorPoints = {
 -- Blizzard's aura filters, not spell-ID lists. `!` excludes a classification so
 -- an important defensive remains a defensive and a major one wins over external.
 -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_FrameXMLUtil/AuraUtil.lua#L270-L319
+local defensiveColors = addon.DEFENSIVE_AURA_BORDER_COLORS;
 local categories = {
-    { key = "External", name = "External Defensive", previewSpellID = 102342, filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = { 0.30, 0.78, 0.67 } },
-    { key = "Defensive", name = "Major Defensive", previewSpellID = 871, filter = "HELPFUL|BIG_DEFENSIVE", color = { 0.22, 0.53, 0.93 } },
+    { key = "External", name = "External Defensive", previewSpellID = 102342, filter = "HELPFUL|EXTERNAL_DEFENSIVE|!BIG_DEFENSIVE", color = defensiveColors.External },
+    { key = "Defensive", name = "Major Defensive", previewSpellID = 871, filter = "HELPFUL|BIG_DEFENSIVE", color = defensiveColors.Defensive },
     { key = "Important", name = "Important Buff", previewSpellID = 12472, filter = "HELPFUL|IMPORTANT|!BIG_DEFENSIVE|!EXTERNAL_DEFENSIVE", color = style.HIGHLIGHT_COLOR },
     { key = "CrowdControl", name = "Crowd Control", previewSpellID = 118, filter = "HARMFUL|CROWD_CONTROL", color = { 0.92, 0.19, 0.15 } },
 };

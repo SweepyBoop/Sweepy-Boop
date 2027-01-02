@@ -108,6 +108,7 @@ function LibStub() return aceGUI end
 local addon = {
     PROJECT_MAINLINE = true, MAX_ARENA_SIZE = 3, COUNTDOWN_FONT_SIZE_COEFFICIENT = 0.375,
     INTERFACE_SWEEPY = "Interface/AddOns/SweepyBoop/",
+    DEFENSIVE_AURA_BORDER_COLORS = { Defensive = { 0, 1, 0 }, External = { 0, 0, 1 } },
     ARENA_OFFENSIVE_ICON_STYLE = { BASE_SIZE = 36, STOCK_SIZE = 34, ICON_INSET = 1,
         ICON_TEX_COORDS = { 0, 1, 0, 1 }, HIGHLIGHT_COLOR = { 1, 0.8, 0, 1 }, COOLDOWN_SWIPE_ALPHA = 0.55,
         BACKDROP_COLOR = { 0, 0, 0, 1 }, SHADOW_TEX_COORDS = { 0, 1, 0, 1 }, SHADOW_SIZE = 48,
@@ -177,6 +178,8 @@ for _, key in ipairs({"External", "Defensive", "Important", "CrowdControl"}) do
     assert(button.parent == container and button.point[1] == "CENTER" and button.point[2] == container)
     assert(button.level > previousLevel and button.width == 36 and button.height == 36 and not button.motion)
     local plate, rim = button.layers.BACKGROUND, button.layers.BORDER
+    if key == "Defensive" then assert(rim.color[1] == 0 and rim.color[2] == 1 and rim.color[3] == 0) end
+    if key == "External" then assert(rim.color[1] == 0 and rim.color[2] == 0 and rim.color[3] == 1) end
     assert(plate.allPoints == button and plate.color[4] == 1)
     assert(plate.asset == "Interface/AddOns/SweepyBoop/Art/ArenaBigAuraRounded")
     assert(rim.asset == plate.asset and rim.point[4] == -1.1 and rim.color[4] == 1)
