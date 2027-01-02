@@ -267,7 +267,14 @@ assert(not auraArgs.arenaStealthIndicatorScale and not auraArgs.arenaStealthIndi
 local widget = constructors[auraArgs.preview.dialogControl]()
 widget.frame:Show(); widget:OnAcquire()
 assert(widget.texture.asset == 12472 and widget.rim.color[1] == 1)
-assert(widget.auraLabel.text == "Important Buff")
+local captions = 0
+for _, child in ipairs(widget.canvas.children) do
+    if child.text then
+        assert(child.text == "Stealth")
+        captions = captions + 1
+    end
+end
+assert(captions == 1, "only the right sample has a caption")
 assert(widget.icon.point[2] == widget.stockIcon and widget.icon.scale == root.scale)
 assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
 assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 2.5)
@@ -301,7 +308,7 @@ local defensiveRim = container.slots.Defensive.button.layers.BORDER
 local ccBefore, defensiveBefore = ccRim.color, defensiveRim.color
 secret = true
 auraArgs.borderCrowdControl.set(nil, 0.1, 0.2, 0.3)
-assert(widget.texture.asset == 118 and widget.auraLabel.text == "Crowd Control")
+assert(widget.texture.asset == 118)
 assert(widget.rim.color[1] == 0.1 and ccRim.color == ccBefore)
 secret = false; restrictionListener()
 local r, g, b = auraArgs.borderCrowdControl.get()
