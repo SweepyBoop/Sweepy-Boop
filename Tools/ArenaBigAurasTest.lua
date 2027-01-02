@@ -20,6 +20,10 @@ function Frame:UnregisterEvent(event) self.events[event] = nil end
 function Frame:IsForbidden() return self.forbidden end
 function Frame:GetAlpha() return self.alpha end
 function Frame:SetAlpha(alpha) writable(); self.alpha = alpha end
+function Frame:SetIgnoreParentAlpha(ignore) self.ignoreParentAlpha = ignore end
+function Frame:GetEffectiveAlpha()
+    return self.alpha * (self.parent and not self.ignoreParentAlpha and self.parent:GetEffectiveAlpha() or 1)
+end
 function Frame:IsMouseMotionEnabled() return self.motion end
 function Frame:SetMouseMotionEnabled(enabled) writable(); self.motion = enabled end
 function Frame:Show() writable(); self.shown = true end
@@ -32,6 +36,7 @@ function Frame:SetVertexColor(r, g, b, a)
     self.color = {r, g, b, a or 1}
 end
 function Frame:SetTexture(asset) self.asset = asset end
+function Frame:SetDesaturated(value) self.desaturated = value end
 function Frame:SetSnapToPixelGrid(snap) self.pixelSnap = snap end
 function Frame:SetTexelSnappingBias(bias) self.texelBias = bias end
 function Frame:AddMaskTexture(mask) self.mask = mask end
@@ -71,7 +76,8 @@ function Frame:CreateMaskTexture() return CreateFrame("MaskTexture", nil, self) 
 Frame.CreateFontString = Frame.CreateTexture
 function CreateFrame(kind, _, parent)
     local frame = setmetatable({ parent = parent, level = parent and parent.level + 1 or 0, alpha = 1,
-        motion = true, shown = true, events = {}, layers = {} }, Frame)
+        kind = kind, motion = true, shown = true, events = {}, layers = {}, children = {} }, Frame)
+    if parent then table.insert(parent.children, frame) end
     if kind == "AuraContainer" then
         frame.slots, frame.refreshes = {}, 0
         containers[#containers + 1] = frame
@@ -173,9 +179,16 @@ local firstMember = arena.memberUnitFrames[1]
 local stock = firstMember.DebuffFrame
 local stealthedMember = arena.stealthedUnitFrames[1]
 local stealthIcon = stealthedMember.StealthIcon
+local stealthIndicator = stealthedMember.children[#stealthedMember.children]
 local container, root = containers[1], containers[1].parent
 assert(stock.alpha == 0 and not stock.motion and stock.shown)
-assert(stealthIcon.alpha == 0 and not stealthedMember.shown)
+assert(stealthIcon.alpha == 0 and not stealthIndicator:IsVisible())
+assert(stealthIndicator.kind == "Frame" and stealthIndicator:GetParent() == stealthedMember)
+assert(stealthIndicator.point[2] == stock and stealthIndicator.scale == root.scale)
+assert(stealthIndicator.layers.ARTWORK.asset == "Interface\\Icons\\Ability_Stealth")
+assert(not stealthIndicator.layers.ARTWORK.desaturated)
+assert(stealthIndicator.layers.ARTWORK:GetEffectiveAlpha() == 1 and stealthedMember:GetEffectiveAlpha() == 0.55)
+for _, child in ipairs(stealthIndicator.children) do assert(child.kind ~= "Cooldown") end
 assert(firstMember.CastingBarFrame.point[2] == stock)
 assert(root.parent == firstMember and root.point[2] == stock)
 assert(root.point[1] == "CENTER" and root.point[3] == "CENTER" and root.point[4] == 0 and root.point[5] == 0)
@@ -210,15 +223,14 @@ for _, key in ipairs({"External", "Defensive", "Important", "CrowdControl"}) do
     previousLevel = button.cooldown.level
 end
 local cc = container.slots.CrowdControl.button.cooldown
-firstMember:Hide()
-stealthedMember:Show()
-assert(not root:IsVisible())
+locked, secret = true, true
+-- Mock Blizzard's visibility change in combat; the addon must not write anything to detect it.
+firstMember.shown, stealthedMember.shown = false, true
+assert(not root:IsVisible() and stealthIndicator:IsVisible())
 assert(stealthedMember:IsVisible() and stealthedMember.alpha == 0.55 and stealthIcon.alpha == 0)
 assert(stealthedMember.NameText:IsVisible() and stealthedMember.BarTexture:IsVisible())
-stealthedMember:Hide()
-firstMember:Show()
-assert(root:IsVisible())
-locked, secret = true, true
+firstMember.shown, stealthedMember.shown = true, false
+assert(root:IsVisible() and not stealthIndicator:IsVisible())
 config.arenaOffensiveIconScale = 1.5
 config.arenaOffensiveIconOffsetX, config.arenaOffensiveIconOffsetY = 10, -12
 config.arenaOffensiveIconDecimalThreshold = 6
@@ -232,6 +244,8 @@ assert(root.point[1] == "CENTER" and root.point[2] == stock and root.point[3] ==
 assert(math.abs(root.width * root.scale - 51) < 0.001)
 assert(math.abs(root.point[4] * root.scale - 10) < 0.001)
 assert(math.abs(root.point[5] * root.scale + 12) < 0.001 and cc.threshold == 3)
+assert(stealthIndicator.scale == root.scale)
+assert(stealthIndicator.point[4] == root.point[4] and stealthIndicator.point[5] == root.point[5])
 secret = false; restrictionListener(); assert(cc.threshold == 6)
 
 local options = addon.GetMainlineArenaFrameOptions(5)
@@ -248,13 +262,31 @@ for key, option in pairs(auraArgs) do
 end
 assert(colorPickers == 4)
 for key in pairs(filters) do assert(auraArgs["border" .. key].type == "color") end
+assert(not auraArgs.stealthIndicatorHeader)
+assert(not auraArgs.arenaStealthIndicatorScale and not auraArgs.arenaStealthIndicatorOffsetX and not auraArgs.arenaStealthIndicatorOffsetY)
 local widget = constructors[auraArgs.preview.dialogControl]()
 widget.frame:Show(); widget:OnAcquire()
 assert(widget.texture.asset == 12472 and widget.rim.color[1] == 1)
-assert(widget.label.text == "Preview: Important Buff")
+assert(widget.auraLabel.text == "Important Buff")
 assert(widget.icon.point[2] == widget.stockIcon and widget.icon.scale == root.scale)
 assert(math.abs(widget.icon.point[4] * widget.icon.scale - 10) < 0.001)
 assert(widget.cooldown.threshold == 6 and widget.cooldown.remaining == 2.5)
+assert(widget.stealthIcon.point[2] == widget.stealthStockIcon)
+assert(widget.stealthIcon.parent.alpha == stealthedMember.alpha)
+assert(widget.stealthIcon.layers.ARTWORK.asset == stealthIndicator.layers.ARTWORK.asset)
+assert(not widget.stealthIcon.layers.ARTWORK.desaturated and widget.stealthIcon:GetEffectiveAlpha() == 1)
+for _, child in ipairs(widget.stealthIcon.children) do assert(child.kind ~= "Cooldown") end
+
+options.set({"arenaOffensiveIconOffsetX"}, -18)
+options.set({"arenaOffensiveIconOffsetY"}, 7)
+options.set({"arenaOffensiveIconScale"}, 0.75)
+assert(math.abs(root.width * root.scale - 25.5) < 0.001)
+assert(math.abs(root.point[4] * root.scale + 18) < 0.001)
+assert(math.abs(root.point[5] * root.scale - 7) < 0.001)
+for _, icon in ipairs({stealthIndicator, widget.icon, widget.stealthIcon}) do
+    assert(icon.scale == root.scale and icon.point[4] == root.point[4] and icon.point[5] == root.point[5])
+end
+
 options.set({"arenaOffensiveIconDecimalThreshold"}, 0)
 assert(widget.cooldown.threshold == 0 and cc.threshold == 0)
 options.set({"arenaOffensiveIconOffsetX"}, 0)
@@ -269,7 +301,7 @@ local defensiveRim = container.slots.Defensive.button.layers.BORDER
 local ccBefore, defensiveBefore = ccRim.color, defensiveRim.color
 secret = true
 auraArgs.borderCrowdControl.set(nil, 0.1, 0.2, 0.3)
-assert(widget.texture.asset == 118 and widget.label.text == "Preview: Crowd Control")
+assert(widget.texture.asset == 118 and widget.auraLabel.text == "Crowd Control")
 assert(widget.rim.color[1] == 0.1 and ccRim.color == ccBefore)
 secret = false; restrictionListener()
 local r, g, b = auraArgs.borderCrowdControl.get()
@@ -277,17 +309,23 @@ assert(r == 0.1 and g == 0.2 and b == 0.3)
 assert(ccRim.color[1] == r and ccRim.color[2] == g and ccRim.color[3] == b)
 assert(defensiveRim.color == defensiveBefore and #containers == 3, "restyle only the changed category")
 
+config.arenaOffensiveIconsEnabled = false
+addon.RefreshArenaOffensiveIconPreviewWidgets()
+assert(widget.stealthIcon:GetEffectiveAlpha() == 0.45 and widget.icon:GetEffectiveAlpha() == 0.45)
+config.arenaOffensiveIconsEnabled = true
+addon.RefreshArenaOffensiveIconPreviewWidgets()
 widget:OnRelease(); assert(widget.cooldown.remaining == nil)
 
 realProvider = false; providerListener(); assert(stock.alpha == 0.7 and stock.motion and not root.shown)
-assert(stealthIcon.alpha == 0.8)
+assert(stealthIcon.alpha == 0.8 and not stealthIndicator.shown)
 realProvider = true; providerListener(); assert(stock.alpha == 0 and not stock.motion and root.shown)
-assert(stealthIcon.alpha == 0)
+assert(stealthIcon.alpha == 0 and stealthIndicator.shown)
+assert(stealthedMember.children[#stealthedMember.children] == stealthIndicator, "reuse the unseen badge")
 locked = true
 options.set({"arenaOffensiveIconsEnabled"}, false)
-assert(stock.alpha == 0 and root.shown and stealthIcon.alpha == 0)
+assert(stock.alpha == 0 and root.shown and stealthIcon.alpha == 0 and stealthIndicator.shown)
 locked = false; event("PLAYER_REGEN_ENABLED"); assert(stock.alpha == 0.7 and stock.motion and not root.shown)
-assert(stealthIcon.alpha == 0.8)
+assert(stealthIcon.alpha == 0.8 and not stealthIndicator.shown)
 assert(tabs.offensiveIcons.args.arenaOffensiveIconScale.disabled())
 options.set({"arenaOffensiveIconsEnabled"}, true)
 local newArena = CompactArenaFrame_Generate()

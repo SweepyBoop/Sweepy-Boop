@@ -55,12 +55,13 @@ local function SetInset(region, frame, inset)
     region:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset);
 end
 
-local function CreateAuraVisual(frame, inset)
+local function CreateAuraVisual(frame, inset, noCooldown)
     frame:SetSize(baseIconSize, baseIconSize);
 
     local icon = frame:CreateTexture(nil, "ARTWORK");
     SetInset(icon, frame, inset);
     icon:SetTexCoord(unpack(style.ICON_TEX_COORDS));
+    if noCooldown then return icon end
 
     local cooldown = CreateFrame("Cooldown", nil, frame, "CooldownFrameTemplate");
     cooldown:SetAllPoints(icon);
@@ -104,8 +105,8 @@ local function PreserveSubpixelEdges(texture)
     texture:SetSnapToPixelGrid(false);
 end
 
-function addon.CreateArenaBigAuraVisual(frame)
-    local icon, cooldown = CreateAuraVisual(frame, 2.95);
+function addon.CreateArenaBigAuraVisual(frame, noCooldown)
+    local icon, cooldown = CreateAuraVisual(frame, 2.95, noCooldown);
 
     -- Keep the feathered outer edge neutral. The inset allows the plate's alpha
     -- to reach one before any colored rim pixels, covering lower-priority art.
@@ -127,10 +128,20 @@ function addon.CreateArenaBigAuraVisual(frame)
     PreserveSubpixelEdges(icon);
     PreserveSubpixelEdges(mask);
     icon:AddMaskTexture(mask);
-    cooldown:SetSwipeTexture(roundedShape, 0, 0, 0, style.COOLDOWN_SWIPE_ALPHA);
-    cooldown:SetDrawEdge(false);
-    cooldown:SetUsingParentLevel(true);
+    if cooldown then
+        cooldown:SetSwipeTexture(roundedShape, 0, 0, 0, style.COOLDOWN_SWIPE_ALPHA);
+        cooldown:SetDrawEdge(false);
+        cooldown:SetUsingParentLevel(true);
+    end
     return icon, cooldown, rim;
+end
+
+function addon.CreateArenaStealthIndicatorVisual(frame)
+    local texture, _, rim = addon.CreateArenaBigAuraVisual(frame, true); -- No timer for a visibility state.
+    texture:SetTexture("Interface\\Icons\\Ability_Stealth");
+    -- Like Blizzard's StealthIcon, keep the badge at full opacity on the dimmed frame.
+    frame:SetIgnoreParentAlpha(true);
+    rim:SetVertexColor(0.68, 0.72, 0.78);
 end
 
 local function CreateSlot(member, stockIcon, unit, config, threshold)
@@ -196,40 +207,61 @@ local function RefreshSlotStyle(slot, config, threshold)
     slot.threshold = threshold;
 end
 
-local function SetStockStealthIcon(slot, icon)
-    if slot.stealthIcon == icon then return end
-    if slot.stealthIcon and not slot.stealthIcon:IsForbidden() then
-        slot.stealthIcon:SetAlpha(slot.stealthIconAlpha);
-    end
-    slot.stealthIcon, slot.stealthIconAlpha = nil, nil;
+local function HideStealthIndicator(display)
+    if not display or display.stockAlpha == nil then return end
+    display.root:Hide();
+    if not display.stock:IsForbidden() then display.stock:SetAlpha(display.stockAlpha) end
+    display.stockAlpha = nil;
+end
 
-    -- StealthIcon ignores parent alpha. Mute just this texture so the stock
-    -- stealthed frame can still show the opponent's name, role and health bar.
-    -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_UnitFrame/Mainline/CompactArenaFrame.xml#L125-L164
-    if icon and not icon:IsForbidden() then
-        local alpha = icon:GetAlpha();
-        if not addon.IsSecretValue(alpha) then
-            slot.stealthIcon, slot.stealthIconAlpha = icon, alpha;
-            icon:SetAlpha(0);
-        end
+local function RefreshStealthIndicator(slot, stealthedMember, config)
+    local stock = stealthedMember and stealthedMember.StealthIcon;
+    local display = slot.stealthDisplay;
+    if display and display.stock ~= stock then
+        HideStealthIndicator(display);
+        slot.stealthDisplay = nil;
+        display = nil;
+    end
+    if not stock or stock:IsForbidden() then return end
+
+    local stockAlpha;
+    if not display or display.stockAlpha == nil then
+        stockAlpha = stock:GetAlpha();
+        if addon.IsSecretValue(stockAlpha) then return end
+    end
+    if not display then
+        -- Blizzard shows this sibling when the normal arena member is unseen. Inherit
+        -- its visibility instead of checking visibility, auras, or unit state ourselves.
+        -- https://github.com/Gethe/wow-ui-source/blob/1b7e7107d/Interface/AddOns/Blizzard_UnitFrame/Mainline/CompactArenaFrame.lua#L559-L570
+        local root = CreateFrame("Frame", nil, stealthedMember);
+        root:Hide();
+        addon.CreateArenaStealthIndicatorVisual(root);
+        display = { root = root, stock = stock };
+        slot.stealthDisplay = display;
+    end
+
+    addon.PositionArenaBigAura(display.root, slot.stock, config);
+    if stockAlpha ~= nil then
+        display.stockAlpha = stockAlpha;
+        -- The stock badge ignores parent alpha; suppress that texture alone.
+        stock:SetAlpha(0);
+        display.root:Show();
     end
 end
 
-local function SetReplacementShown(slot, shown, stealthIcon)
+local function SetReplacementShown(slot, shown)
     if shown then
-        if slot.stockAlpha == nil then
-            local alpha, mouseMotion = slot.stock:GetAlpha(), slot.stock:IsMouseMotionEnabled();
-            if addon.IsSecretValue(alpha) or addon.IsSecretValue(mouseMotion) then return end
-            -- Leave the stock LoC updates and cast-bar anchor alone. Mute only the visual and
-            -- prevent an invisible tooltip hit target, then restore both on disable.
-            slot.stockAlpha, slot.stockMouseMotion = alpha, mouseMotion;
-            slot.stock:SetAlpha(0);
-            slot.stock:SetMouseMotionEnabled(false);
-            slot.root:Show();
-        end
-        SetStockStealthIcon(slot, stealthIcon);
+        if slot.stockAlpha ~= nil then return end
+        local alpha, mouseMotion = slot.stock:GetAlpha(), slot.stock:IsMouseMotionEnabled();
+        if addon.IsSecretValue(alpha) or addon.IsSecretValue(mouseMotion) then return end
+        -- Leave the stock LoC updates and cast-bar anchor alone. Mute only the visual and
+        -- prevent an invisible tooltip hit target, then restore both on disable.
+        slot.stockAlpha, slot.stockMouseMotion = alpha, mouseMotion;
+        slot.stock:SetAlpha(0);
+        slot.stock:SetMouseMotionEnabled(false);
+        slot.root:Show();
     else
-        SetStockStealthIcon(slot, nil);
+        HideStealthIndicator(slot.stealthDisplay);
         slot.root:Hide();
         if slot.stockAlpha ~= nil then
             slot.stock:SetAlpha(slot.stockAlpha);
@@ -269,8 +301,10 @@ local function RefreshReplacement()
             end
             addon.PositionArenaBigAura(slot.root, stock, config);
             RefreshSlotStyle(slot, config, threshold);
-            local stealthedMember = stealthedMembers and stealthedMembers[index];
-            SetReplacementShown(slot, true, stealthedMember and stealthedMember.StealthIcon);
+            SetReplacementShown(slot, true);
+            if slot.stockAlpha ~= nil then
+                RefreshStealthIndicator(slot, stealthedMembers and stealthedMembers[index], config);
+            end
         elseif slot then
             SetReplacementShown(slot, false);
         end

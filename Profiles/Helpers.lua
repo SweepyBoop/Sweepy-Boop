@@ -30,6 +30,10 @@ function addon.RemoveObsoleteProfileSettings(profile)
         end
         arenaFrames.arenaOffensiveIconSize = nil;
         arenaFrames.arenaOffensiveIconAnchor = nil; -- X/Y offsets now always use the stock icon's position.
+        -- Aura and stealth share one slot, so discard any saved separate layout.
+        arenaFrames.arenaStealthIndicatorOffsetX = nil;
+        arenaFrames.arenaStealthIndicatorOffsetY = nil;
+        arenaFrames.arenaStealthIndicatorScale = nil;
 
         -- Big auras replaces the standalone enemy aura groups (not standalone cooldown bars).
         for key in pairs(arenaFrames) do

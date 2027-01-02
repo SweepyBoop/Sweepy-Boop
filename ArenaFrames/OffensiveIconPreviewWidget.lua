@@ -2,7 +2,7 @@ local _, addon = ...;
 
 if not addon.PROJECT_MAINLINE then return end
 
-local Type, Version = "ArenaOffensiveIconPreview-SweepyBoop", 3;
+local Type, Version = "ArenaOffensiveIconPreview-SweepyBoop", 4;
 local AceGUI = LibStub("AceGUI-3.0");
 if ( AceGUI:GetWidgetVersion(Type) or 0 ) >= Version then return end
 
@@ -62,11 +62,14 @@ local function RefreshPreview(widget)
         widget.category = previewCategory;
         widget.texture:SetTexture(addon.GetSpellTexture(sampleSpells[previewCategory.key]));
     end
-    widget.label:SetText(( widget.labelText or addon.L["Preview"] ) .. ": " .. addon.L[previewCategory.name]);
+    widget.auraLabel:SetText(addon.L[previewCategory.name]);
     widget.rim:SetVertexColor(unpack(addon.GetArenaBigAuraBorderColor(config, previewCategory)));
     addon.PositionArenaBigAura(widget.icon, widget.stockIcon, config);
+    addon.PositionArenaBigAura(widget.stealthIcon, widget.stealthStockIcon, config);
     addon.SetArenaBigAuraDecimalThreshold(widget.cooldown, config.arenaOffensiveIconDecimalThreshold);
-    widget.canvas:SetAlpha(config.arenaOffensiveIconsEnabled and 1 or 0.45);
+    local previewAlpha = config.arenaOffensiveIconsEnabled and 1 or 0.45;
+    widget.canvas:SetAlpha(previewAlpha);
+    widget.stealthIcon:SetAlpha(previewAlpha); -- The badge does not inherit the canvas alpha.
     widget.disabledText:SetShown(not config.arenaOffensiveIconsEnabled);
     if not widget.active then
         widget.active = true;
@@ -78,11 +81,38 @@ function addon.RefreshArenaOffensiveIconPreviewWidgets()
     for widget in pairs(previewWidgets) do RefreshPreview(widget) end
 end
 
+local function CreatePreviewSample(canvas, isStealth)
+    local pane = CreateFrame("Frame", nil, canvas);
+    if isStealth then
+        pane:SetPoint("TOPLEFT", canvas, "TOP", 1, -24);
+        pane:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT");
+    else
+        pane:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, -24);
+        pane:SetPoint("BOTTOMRIGHT", canvas, "BOTTOM", -1, 0);
+    end
+    pane:SetClipsChildren(true);
+
+    local caption = canvas:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall");
+    caption:SetPoint("BOTTOM", pane, "TOP", 0, 4);
+    local member = addon.CreateArenaPreviewUnitFrame(pane);
+    member:SetPoint("CENTER", pane, "CENTER", 12, 0);
+    if isStealth then
+        member:SetAlpha(0.55); -- Match Blizzard's StealthedArenaUnitFrameTemplate.
+        caption:SetText(addon.L["Stealth indicator"]);
+    end
+    local stockIcon = CreateFrame("Frame", nil, member);
+    local stockSize = addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
+    stockIcon:SetSize(stockSize, stockSize);
+    stockIcon:SetPoint("RIGHT", member, "LEFT", -3, 0);
+    return CreateFrame("Frame", nil, member), stockIcon, caption;
+end
+
 local function Constructor()
     local frame = CreateFrame("Frame", nil, UIParent);
     frame:Hide();
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal");
     label:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -4);
+    label:SetText(addon.L["Preview"]);
     local disabledText = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall");
     disabledText:SetPoint("LEFT", label, "RIGHT", 8, 0);
     disabledText:SetText(addon.L["Disabled"]);
@@ -95,18 +125,14 @@ local function Constructor()
     background:SetAllPoints();
     background:SetColorTexture(0.08, 0.08, 0.1, 0.85);
 
-    local member = addon.CreateArenaPreviewUnitFrame(canvas);
-    member:SetPoint("CENTER", canvas, "CENTER", 10, 0);
-    local stockIcon = CreateFrame("Frame", nil, member);
-    local stockSize = addon.ARENA_OFFENSIVE_ICON_STYLE.STOCK_SIZE;
-    stockIcon:SetSize(stockSize, stockSize);
-    stockIcon:SetPoint("RIGHT", member, "LEFT", -3, 0);
-
-    local icon = CreateFrame("Frame", nil, member);
+    local icon, stockIcon, auraLabel = CreatePreviewSample(canvas, false);
     local texture, cooldown, rim = addon.CreateArenaBigAuraVisual(icon);
+    local stealthIcon, stealthStockIcon = CreatePreviewSample(canvas, true);
+    addon.CreateArenaStealthIndicatorVisual(stealthIcon);
     local widget = {
         type = Type, frame = frame, canvas = canvas, stockIcon = stockIcon,
         icon = icon, texture = texture, cooldown = cooldown, rim = rim, label = label, disabledText = disabledText,
+        auraLabel = auraLabel, stealthIcon = stealthIcon, stealthStockIcon = stealthStockIcon,
     };
     function widget:OnAcquire()
         self:SetFullWidth(true);
@@ -118,10 +144,7 @@ local function Constructor()
         previewWidgets[self] = nil;
         StopPreview(self);
     end
-    function widget:SetText(text)
-        self.labelText = text;
-        RefreshPreview(self);
-    end
+    function widget:SetText(text) label:SetText(text or addon.L["Preview"]) end
     function widget:SetFontObject(font) label:SetFontObject(font) end
     function widget:SetDisabled() end
     function widget:OnWidthSet() RefreshPreview(self) end
